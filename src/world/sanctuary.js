@@ -140,22 +140,8 @@ function buildUniquePlantMesh(plantId, mats) {
     // 2. Huyết Sâm: Real Blender-sculpted gnarled crimson ginseng root, mossy stones, serrated leaves & tiny seeds!
     loadPlantGlb('./models/huyet-sam.glb', g);
   } else if (plantId === 'bang-tam') {
-    // 3. Băng Tâm Liên: Delicate translucent pale frost-celadon 14-petal water lotus (subtle, real, not neon!)
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.055, 0.56, 8), mats.jadeLeaf);
-    stem.position.y = 0.28; g.add(stem);
-    for (let tier = 0; tier < 2; tier++) {
-      const cnt = tier === 0 ? 8 : 6;
-      for (let k = 0; k < cnt; k++) {
-        const a = (k / cnt) * Math.PI * 2 + tier * 0.35;
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.16 - tier * 0.03, 10, 8), mats.frostPetal);
-        p.scale.set(0.75, 1.55, 0.22);
-        p.position.set(Math.cos(a) * (0.22 - tier * 0.07), 0.58 + tier * 0.10, Math.sin(a) * (0.22 - tier * 0.07));
-        p.rotation.set(0, -a + Math.PI * 0.5, -(tier === 0 ? 0.88 : 0.42));
-        g.add(p);
-      }
-    }
-    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mats.warmPearl);
-    heart.position.y = 0.72; g.add(heart);
+    // 3. Băng Tâm Liên: Real Blender-sculpted wet slate dish + 16 frost-celadon lotus petals!
+    loadPlantGlb('./models/bang-tam-lien.glb', g);
   } else if (plantId === 'chu-qua') {
     // 4. Chu Quả: Gnarled aged-bark bonsai tree with hand-painted autumn-cinnabar leaf cards & deep ruby fruits!
     const trunk = new THREE.CatmullRomCurve3([
@@ -188,24 +174,8 @@ function buildUniquePlantMesh(plantId, mats) {
     // 5. Cửu Diệp Linh Chi: Real Blender-sculpted craggy deadwood stump + 9 wavy concentric-ringed Reishi caps!
     loadPlantGlb('./models/cuu-diep-linh-chi.glb', g);
   } else {
-    // 6. Ngộ Đạo Cổ Trà: Ancient gnarled tea-tree with hand-painted olive-jade leaf sprays & subtle golden-ink aura!
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      const c = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(Math.cos(a) * 0.18, 0, Math.sin(a) * 0.18),
-        new THREE.Vector3(Math.cos(a + 1.0) * 0.10, 0.62, Math.sin(a + 1.0) * 0.10),
-        new THREE.Vector3(Math.cos(a + 2.0) * 0.24, 1.32, Math.sin(a + 2.0) * 0.24),
-      ]);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 12, 0.055, 7, false), mats.bark));
-    }
-    const cardGeo = new THREE.PlaneGeometry(0.92, 0.92);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      const card = new THREE.Mesh(cardGeo, mats.teaLeafCard);
-      card.position.set(Math.cos(a) * 0.34, 1.38 + (k % 2) * 0.18, Math.sin(a) * 0.34);
-      card.rotation.y = a + 0.5;
-      g.add(card);
-    }
+    // 6. Ngộ Đạo Cổ Trà: Real Blender-sculpted gnarled 3-trunk cliff bonsai tea tree!
+    loadPlantGlb('./models/ngo-dao-co-tra.glb', g);
   }
   return g;
 }

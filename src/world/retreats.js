@@ -329,7 +329,42 @@ export function makeRetreats({ scene, pads, onToast }) {
       }
       g.add(vortex);
       fxGrp.add(g);
-      refs.tuLinh = { g, sigil, vortex, obelisks };
+      // Monumental Imperial Bronze Armillary Sphere (`hon-thien-nghi.glb`) on the northern terrace of Trận Tụ Linh!
+      const armGrp = new THREE.Group();
+      armGrp.position.set(p.x, p.y, p.z - 8.4);
+      const armRings = {};
+      loadGlbInto('./models/hon-thien-nghi.glb', armGrp, (m) => {
+        m.traverse((o) => {
+          if (o.name.startsWith('RingOuter')) armRings.outer = o;
+          else if (o.name.startsWith('RingMid')) armRings.mid = o;
+          else if (o.name.startsWith('RingInner')) armRings.inner = o;
+          else if (o.name.startsWith('CelestialCore')) armRings.core = o;
+        });
+      });
+      fxGrp.add(armGrp);
+      refs.tuLinh = { g, sigil, vortex, obelisks, armRings };
+    }
+
+    // --------------------------------------------------------------------------
+    // 1B. CỔNG SƠN MÔN (`pads.gate`): Twin Carved Mossy-Granite Temple Guardian Lions (`thach-ky-lan.glb`)!
+    // --------------------------------------------------------------------------
+    if (pads.gate) {
+      const gp = pads.gate;
+      gltfLoader.load('./models/thach-ky-lan.glb', (gltf) => {
+        const proto = gltf.scene;
+        proto.traverse((o) => {
+          if (o.isMesh && o.material) {
+            o.castShadow = true; o.receiveShadow = true;
+            if (typeof o.material.metalness === 'number') o.material.metalness = Math.min(o.material.metalness, 0.35);
+          }
+        });
+        for (const [ox, oz, ry] of [[-5.6, 5.2, 0.32], [5.6, 5.2, -0.32]]) {
+          const lion = proto.clone(true);
+          lion.position.set(gp.x + ox, gp.y, gp.z + oz);
+          lion.rotation.y = ry;
+          fxGrp.add(lion);
+        }
+      });
     }
 
     // --------------------------------------------------------------------------
@@ -560,6 +595,10 @@ export function makeRetreats({ scene, pads, onToast }) {
       const lv = lvOf('tu-linh-tran');
       refs.tuLinh.sigil.visible = lv > 0;
       refs.tuLinh.vortex.visible = lv > 0;
+      const ar = refs.tuLinh.armRings;
+      if (ar?.mid) ar.mid.rotation.y = t * 0.22;
+      if (ar?.inner) ar.inner.rotation.x = t * -0.30;
+      if (ar?.core) ar.core.rotation.y = t * 0.45;
       if (lv > 0) {
         refs.tuLinh.sigil.rotation.z = t * 0.20;
         refs.tuLinh.vortex.rotation.y = t * (0.38 + lv * 0.06);
