@@ -181,32 +181,13 @@ function craft(low,site){
     for(let j=0;j<7;j++)for(const y of [.89,1.54])pot(V(6.02,y,-4.22+.45*j),.155,j%3?sea:copper);
   }
   function array(){
+    // Clean carved stone finials on the 8 stone posts (no smooth cartoon overhead pipe-rings or paper flags;
+    // the real Blender-sculpted Bronze Armillary Sphere `hon-thien-nghi.glb` anchors the terrace cleanly!)
     const post=i=>angle((i+.5)*PI/4,6.1,3.3+.35*(i%2));
     for(let i=0;i<8;i++){
       const p=post(i);
       turn(p.clone().add(V(0,-.3,0)),.37,[.316,.392,.358,.31,.38,.21],stone,1,8);
-      turn(p.clone().add(V(0,.07,0)),.58,[.18,.163,.218,.083,.002],jade,4,6);
-      const cord=t=>p.clone().lerp(post(i+1),t).add(V(0,.033-.71*t*(1-t),0));
-      pipe(cord,.025,copper,1,11,4);
-      for(let k=1;k<=5;k++){
-        const centre=cord(k/6),dir=angle((i+1)*PI/4+PI/2,.19),size=.29+.24*sin(k*1.3)**2;
-        surf(2,5,k%2===0?ivory:red,3,(u,v)=>centre.clone().addScaledVector(dir,u-.5).add(V(0,-size*v,0)));
-      }
-    }
-    // Fixed bronze armillary with a seven-star inlay. Light travels from
-    // the handle to the bowl along the seven individual points.
-    const centre=V(0,5,0);
-    for(let j=0;j<3;j++){
-      const n=V(j===0?.15:1,j===2?.04:1,1-j).normalize(),x=V(0,0,1).cross(n).normalize(),y=n.clone().cross(x);
-      const f=t=>centre.clone().addScaledVector(x,(2.12-j*.21)*cos(tau*t)).addScaledVector(y,(2.12-j*.21)*sin(tau*t));
-      pipe(f,j?.041:.081,j?brass:copper,1,low?32:56);
-      for(let i=0;i<24;i++)beam(f(i/24),f(i/24).lerp(centre,i%3?.057:.118),.023,brass,1,4);
-    }
-    const stars=[[-1.41,.77],[-.96,.37],[-.53,.31],[-.12,-.05],[.82,-.16],[1.06,-.68],[.09,-.67]].map(([x,y])=>centre.clone().add(V(x,y,x*.18)));
-    for(let i=0;i<7;i++){
-      const p=stars[i],r=i===3?.207:.114;
-      beam(p,stars[i===6?3:i+1],.013,jade,6,4);
-      turn(p.clone().add(V(0,-1.5*r,0)),3*r,[0,r,0],ivory,6,8);
+      turn(p.clone().add(V(0,.07,0)),.48,[.16,.14,.18,.07,.002],stone,0,6);
     }
   }
   function cave(){
@@ -632,7 +613,7 @@ export function makeLandmarks(low){
         if(kind<12.){
           vec3 tX=abs(n.y)>0.85?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),n));
           vec3 tY=normalize(cross(n,tX));
-          float bumpAmp=(kind==1.?0.52:(kind==3.?0.28:0.46));
+          float bumpAmp=(kind==1.?0.92:(kind==3.?0.36:0.88));
           if(kind==3.){
             // Woven raw-silk warp/weft micro-normal on hanging banners
             float weave=sin(st.x*165.)*cos(st.y*165.);
@@ -648,13 +629,13 @@ export function makeLandmarks(low){
         vec3 light=mix(vec3(.23,.28,.34),vec3(.058,.092,.16),uNight)*(.64+sky)
           +uSunCol*key*.67*(1.-.61*uRain);
         float spec=max(.0001,dot(n,h));
-        vec3 base=c*(.82+.48*grain.r+.24*grain.g+.22*patina+.26*fineGrain.r);
+        vec3 base=c*(.68+.58*grain.r+.30*grain.g+.24*patina+.32*fineGrain.r);
         vec3 color=base*light*(1.-wet*.24);
         if(kind==1.){
-          float damage=smoothstep(.45,.76,patina+grain.g*.43);
-          color=mix(color,vec3(.047,.153,.135)*light,.43*damage);
-          color+=mix(vec3(.88,.47,.19),uHorizon,.34)
-            *(pow(spec,24.)*(.38+.57*wet)*(.85-.6*damage)+.18*rim*rim);
+          float damage=smoothstep(.42,.78,patina+grain.g*.45);
+          color=mix(color,vec3(.085,.082,.074)*light,.48*damage);
+          color+=mix(vec3(.42,.36,.26),uHorizon,.38)
+            *(pow(spec,22.)*(.28+.42*wet)*(.85-.6*damage)+.12*rim*rim);
         }else if(kind==2.){
           float ribs=stripe(st.x*12.,.035);
           color=c*(1.-.61*ribs)*(.61+.74*sin(st.y*3.14)+.65*uNight);
@@ -663,13 +644,13 @@ export function makeLandmarks(low){
           float hem=min(min(st.x,1.-st.x),1.-st.y);
           float edge=1.-smoothstep(.031,.046,hem);
           float print=stripe(abs(st.x-.5)+abs(st.y-.47)-.19,.032)*step(.23,hem);
-          color=mix(color,vec3(.58,.32,.09)*light,clamp(.86*edge+print,.0,1.));
-          color+=base*(.067+.17*rim);
+          color=mix(color,vec3(.46,.34,.18)*light,clamp(.86*edge+print,.0,1.));
+          color+=base*(.05+.12*rim);
         }else if(kind==4.||kind==6.){
           float pulse=.5+.5*sin(uTime*${tau/SILK.prayer}-w.x*2.+w.y);
-          float vein=smoothstep(.52,.76,patina+grain.r*.38);
-          if(kind==4.)color+=base*(.15+.41*rim+.164*pulse)+vec3(.18,.58,.52)*(vein*.29+pow(spec,51.));
-          else color=base*(.81+.44*pulse);
+          float vein=smoothstep(.48,.76,patina+grain.r*.42);
+          if(kind==4.)color+=base*(.08+.22*rim+.08*pulse)+vec3(.32,.29,.24)*(vein*.22+pow(spec,36.)*.35);
+          else color=base*(.82+.30*pulse);
         }else if(kind==5.){
           color+=base*(.084+.22*rim+.17*st.y);
         }else if(kind==7.){

@@ -284,16 +284,22 @@ export function makeVillage() {
         c = mix(vec3(0.165,0.150,0.118), vec3(0.040,0.028,0.020), bar);
         float on = vT.x*smoothstep(0.18,0.75,uNight); glow = vec3(1.0,0.50,0.17)*on*0.95*(1.0-0.80*bar)*(0.75+0.35*b.r);
       }
-      // AAA Architectural Micro-Relief & Specular Catch (weathered timber grain, glazed ceramic roof tiles, chiseled stone!)
+      // AAA Architectural Chiseled Micro-Relief & Weathering (rough-hewn granite cracks, timber grain, zero smooth clay!)
       vec3 vEye = normalize(uEye - vW);
       vec3 vHalf = normalize(uSun + vEye);
-      float vNdh = max(0.0, dot(wn, vHalf));
-      float microG = texture2D(tNoise, vUv2 * 8.5 + vW.xz * 0.6).g;
-      float archNear = 1.0 - smoothstep(8.0, 48.0, far);
+      float archNear = 1.0 - smoothstep(10.0, 62.0, far);
+      vec4 microN = texture2D(tNoise, vUv2 * 6.5 + vW.xz * 0.48);
+      vec2 archBump = (texture2D(tBump, vUv2 * 3.8 + vW.xz * 0.35).rg - 0.5) + (texture2D(tBump, vUv2 * 11.5).rg - 0.5) * 0.65;
       if (m > 0.5 && m < 3.5) {
-        c *= mix(1.0, 0.84 + 0.32 * microG, archNear);
-        float tileGlaze = (m < 1.5) ? pow(vNdh, 36.0) * 0.42 : (m < 2.5 ? pow(vNdh, 18.0) * 0.16 : pow(vNdh, 26.0) * 0.24);
-        glow += uSunCol * tileGlaze * (0.55 + 0.45 * microG) * hillSun(vW.xz) * (1.0 - 0.6 * uNight);
+        vec3 aTx = abs(wn.y) > 0.85 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), wn));
+        vec3 aTy = normalize(cross(wn, aTx));
+        float bStr = (m > 2.5) ? 0.62 : 0.38;
+        wn = normalize(wn + (aTx * archBump.x + aTy * archBump.y) * bStr * archNear);
+        float crack = smoothstep(0.06, 0.34, microN.b);
+        c *= mix(1.0, (0.72 + 0.46 * microN.g) * (0.78 + 0.22 * crack), archNear);
+        float vNdh = max(0.0, dot(wn, vHalf));
+        float tileGlaze = (m < 1.5) ? pow(vNdh, 36.0) * 0.36 : (m < 2.5 ? pow(vNdh, 18.0) * 0.14 : pow(vNdh, 24.0) * 0.18);
+        glow += uSunCol * tileGlaze * (0.55 + 0.45 * microN.g) * hillSun(vW.xz) * (1.0 - 0.6 * uNight);
       }
       diffuseColor.rgb = c; vec4 nm = texture2D(tNormal, mapUv(vW.xz)); ao = nm.b*mix(0.62,1.0,smoothstep(0.0,1.6,vT.z+1.0))*(0.75+0.25*max(wn.y,0.0)+0.12);`,
   });
