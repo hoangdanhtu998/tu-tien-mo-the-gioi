@@ -115,6 +115,7 @@ if (!walking) {                                              // scenery only: th
     };
     applyWorldRealm(realmLevel);
 
+    let skyTimeOffset = 0;
     // Real Playable Xianxia RPG Gameplay Loop (HP/Linh Lực/Tu Vi, Collectibles, Meditation, Quests, Alchemy, Mini-Map, 3D Breakthrough!)
     rpg = makeGameRpg({
       scene: world.scene,
@@ -136,6 +137,12 @@ if (!walking) {                                              // scenery only: th
         const st = me.mover.state;
         spectacle.onCast({ ox: st.x, oz: st.z, tx: st.x, tz: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
         spectacle.onImpact({ x: st.x, z: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
+      },
+      onCycleSky: (mode) => {
+        if (mode === 'day') { skyTimeOffset = 60 - now; world.setWeather('clear'); }
+        else if (mode === 'sunset') { skyTimeOffset = 185 - now; world.setWeather('clear'); }
+        else if (mode === 'night') { skyTimeOffset = 305 - now; world.setWeather('clear'); }
+        else if (mode === 'rain') { skyTimeOffset = 115 - now; world.setWeather('rain'); }
       },
       say: (msg, t) => hud.say(msg, t ?? now),
     });
@@ -262,7 +269,7 @@ if (!walking) {                                              // scenery only: th
       for (let k = effects.length - 1; k >= 0; k--) if (!effects[k].update(t)) { effects[k].dispose(); effects.splice(k, 1); }
       if (target && !me.mover.travelling) target = null;
       launch(fight.update(t)); fightView.draw(fight.view(t));
-      world.draw(t, look(at), pass);
+      world.draw(t + skyTimeOffset, look(at), pass);
       hud.frame(t, { target, action: me.mover.state.seat ? 'Đứng dậy' : me.mover.travelling ? null : me.seatNear()?.label });
     });
     addEventListener('resize', world.resize);

@@ -47,7 +47,7 @@ function playChime(notes = [523.25, 659.25, 783.99], vol = 0.08, dur = 0.45) {
   } catch { /* audio blocked */ }
 }
 
-export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate, isMeditating, onBreakthroughFx, say }) {
+export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate, isMeditating, onBreakthroughFx, onCycleSky, say }) {
   const padsList = getSites().pads;
   const pads = Object.fromEntries(padsList.map((p) => [p.id, p]));
   const loadNum = (k, def) => { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) ? v : def; } catch { return def; } };
@@ -200,6 +200,19 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
       padding:6px 16px; color:#ffe9b0; font:600 13px system-ui,sans-serif; box-shadow:0 6px 20px rgba(0,0,0,.45); animation:rpgToastIn .22s ease; }
     @keyframes rpgToastIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
 
+    .rpg-banner { position:fixed; left:50%; top:76px; transform:translateX(-50%); z-index:22; text-align:center; pointer-events:none;
+      opacity:0; transition:opacity .55s ease, transform .55s ease; }
+    .rpg-banner.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    .rpg-banner h3 { margin:0; font:700 20px/1.2 "Noto Serif",Georgia,serif; letter-spacing:.14em; color:#fae09e;
+      text-shadow:0 2px 14px rgba(0,0,0,.85), 0 0 22px rgba(244,196,90,.42); }
+    .rpg-banner p { margin:4px 0 0; font:500 12.5px/1.3 system-ui,sans-serif; color:#e6dfd0; letter-spacing:.06em; text-shadow:0 1px 6px rgba(0,0,0,.9); }
+    .rpg-banner i { display:block; width:168px; height:1px; margin:6px auto 0; background:linear-gradient(90deg,transparent,rgba(244,214,140,.85),transparent); }
+
+    .rpg-combo { position:fixed; right:18px; bottom:112px; z-index:20; pointer-events:none; text-align:right; opacity:0; transform:scale(.88); transition:opacity .2s, transform .18s; }
+    .rpg-combo.on { opacity:1; transform:scale(1); }
+    .rpg-combo b { display:block; font:800 26px/1 "Noto Serif",Georgia,serif; color:#ffdf86; text-shadow:0 2px 12px rgba(0,0,0,.9), 0 0 18px rgba(242,184,70,.55); }
+    .rpg-combo span { font:600 11px system-ui,sans-serif; color:#dce6f4; letter-spacing:.12em; text-transform:uppercase; text-shadow:0 1px 4px #000; }
+
     .rpg-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:rgba(6,9,14,.62); backdrop-filter:blur(4px); }
     .rpg-modal[hidden] { display:none; }
     .rpg-box { width:min(460px,92vw); background:#121824; border:1px solid rgba(226,201,143,.55); border-radius:10px; padding:16px; color:#f1ece0; font:13px/1.4 system-ui,sans-serif; box-shadow:0 16px 48px rgba(0,0,0,.65); }
@@ -242,10 +255,60 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
     <div class="rpg-foot">
       <button class="rpg-btn" id="rpg-med" type="button">🧘 Thiền (T)</button>
       <button class="rpg-btn" id="rpg-alch" type="button">⚗ Luyện Đan (B)</button>
+      <button class="rpg-btn" id="rpg-sky" type="button">☀ Trời Quang</button>
       <button class="rpg-btn" id="rpg-qpill" type="button" hidden>💊 Uống (Q)</button>
       <button class="rpg-btn break" id="rpg-break" type="button" hidden>⚡ Đột Phá</button>
     </div>`;
   document.body.append(card);
+
+  // Cinematic Genshin/Wuxia Landmark Arrival Banner + Open-World Combo Counter
+  const LANDMARK_POETRY = {
+    square:   ['✦ SÂN LÀNG · MẶC VÂN CÁC ✦',    'Hồng đăng rợp bóng · Đào hoa phiêu linh'],
+    tea:      ['✦ QUÁN TRÀ · THANH PHONG HIÊN ✦', 'Hương trà nghi ngút · Luận đạo giang hồ'],
+    landing:  ['✦ BẾN ĐÒ · BÍCH BA ĐÀM ✦',       'Thuyền nan gác bến · Thác đổ mây vờn'],
+    herbs:    ['✦ VƯỜN LINH DƯỢC · BÁCH THẢO ✦',  'Linh khí tụ thảo · Đan hương thoang thoảng'],
+    array:    ['✦ TRẬN TỤ LINH · BÁT QUÁI ĐÀI ✦', 'Tụ linh tốc độ 3× · Thiên địa cộng hưởng'],
+    cave:     ['✦ ĐỘNG PHỦ · THÁI CỔ BÍ CẢNH ✦',  'Tĩnh tọa bế quan · Tụ linh tốc độ 2.5×'],
+    pavilion: ['✦ ĐÌNH NGẮM CẢNH · VỌNG SƠN ✦',   'Đứng cao trông xa · Sơn hà thu trọn'],
+    gate:     ['✦ CỔNG SƠN MÔN · VÂN ĐỈNH ✦',     'Tiên môn khai mở · Vạn kiếm quy tông'],
+  };
+  const bannerEl = document.createElement('div');
+  bannerEl.className = 'rpg-banner';
+  bannerEl.innerHTML = '<h3></h3><i></i><p></p>';
+  document.body.append(bannerEl);
+  let bannerTimer = null, lastZoneId = '';
+  function showLandmarkBanner(id) {
+    const info = LANDMARK_POETRY[id];
+    if (!info || id === lastZoneId) return;
+    lastZoneId = id;
+    bannerEl.querySelector('h3').textContent = info[0];
+    bannerEl.querySelector('p').textContent = info[1];
+    bannerEl.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3200);
+  }
+
+  const comboEl = document.createElement('div');
+  comboEl.className = 'rpg-combo';
+  comboEl.innerHTML = '<b>×1</b><span>✦ Liên Kích</span>';
+  document.body.append(comboEl);
+  let comboCount = 0, lastCastT = -99, comboTimer = null;
+
+  const SKY_MODES = [
+    { id: 'day',    label: '☀ Trời Quang' },
+    { id: 'sunset', label: '🌇 Hoàng Hôn' },
+    { id: 'night',  label: '🌙 Đêm Trăng' },
+    { id: 'rain',   label: '🌧 Mưa Bụi' },
+  ];
+  let skyIdx = 0;
+  const btnSky = card.querySelector('#rpg-sky');
+  btnSky.onclick = () => {
+    skyIdx = (skyIdx + 1) % SKY_MODES.length;
+    const m = SKY_MODES[skyIdx];
+    btnSky.textContent = m.label;
+    onCycleSky?.(m.id);
+    showToast(`✦ Thiên tượng chuyển: ${m.label}`);
+  };
 
   // Right column: Bát Quái Mini-Map + Main Quest Tracker
   const rightCol = document.createElement('div');
@@ -527,13 +590,32 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
       st.mp = Math.max(0, st.mp - cost);
       st.tuVi += 10 + (dmg || 1) * 3;
       save('rpg_tuVi', Math.floor(st.tuVi));
+      comboCount = (t - lastCastT < 4.2) ? comboCount + 1 : 1;
+      lastCastT = t;
+      if (comboCount >= 2) {
+        comboEl.querySelector('b').textContent = `×${comboCount}`;
+        comboEl.classList.add('on');
+        clearTimeout(comboTimer);
+        comboTimer = setTimeout(() => comboEl.classList.remove('on'), 2800);
+      }
       advanceQuest('cast', 1, t);
       renderUI();
     },
-    onTeleport() { renderUI(); },
+    onTeleport(placeId) {
+      if (placeId) { lastZoneId = ''; showLandmarkBanner(placeId); }
+      renderUI();
+    },
     update(t, px, py, pz, face = 0) {
       const dt = st.lastT < 0 ? 0 : Math.min(0.2, Math.max(0, t - st.lastT));
       st.lastT = t;
+
+      // Auto-trigger Landmark Arrival Banner when walking into a new zone
+      for (const [id, p] of Object.entries(pads)) {
+        if ((px - p.x) ** 2 + (pz - p.z) ** 2 < 11 * 11) {
+          if (id !== lastZoneId) showLandmarkBanner(id);
+          break;
+        }
+      }
 
       const med = isMeditating();
       const nearArray = pads.array && Math.hypot(px - pads.array.x, pz - pads.array.z) < 14;

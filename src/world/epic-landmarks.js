@@ -713,12 +713,13 @@ export function makeEpicLandmarks(low = false) {
   if (pLanding) {
     // Warm glowing Jiangnan Red-Gold Paper Lanterns perched atop Bến đò pier posts!
     const lanternPaper = makeArchMat('mon-lpaper', '#d84e24', '#ff9b3d', 1.15);
-    // Soft radial-gradient glow sprite (zero hard circle edge!)
+    // Refined radial-gradient glow sprite (soft candle-in-silk bloom, zero hard edge!)
     const gCan = document.createElement('canvas'); gCan.width = gCan.height = 128;
     const gCtx = gCan.getContext('2d');
-    const grad = gCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    grad.addColorStop(0.0, 'rgba(255, 210, 120, 0.72)');
-    grad.addColorStop(0.35, 'rgba(255, 155, 60, 0.26)');
+    const grad = gCtx.createRadialGradient(64, 64, 2, 64, 64, 60);
+    grad.addColorStop(0.0, 'rgba(255, 224, 150, 0.44)');
+    grad.addColorStop(0.32, 'rgba(255, 165, 72, 0.16)');
+    grad.addColorStop(0.68, 'rgba(255, 125, 36, 0.04)');
     grad.addColorStop(1.0, 'rgba(255, 120, 30, 0.0)');
     gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 128, 128);
     const haloTex = new THREE.CanvasTexture(gCan);
@@ -729,20 +730,22 @@ export function makeEpicLandmarks(low = false) {
     for (const [lx, lz] of [[-16.1, -1.1], [-16.1, 1.1], [-6.5, -1.1], [-6.5, 1.1]]) {
       const lg = new THREE.Group();
       lg.position.set(pLanding.x + lx, 1.72, pLanding.z + lz);
-      // Curved bronze bracket arm & carved top/bottom caps
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.56, 6), bronzeMat);
-      pole.position.y = 0.26;
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lanternPaper);
+      // Carved antique-gold bronze collar seated atop the pier post
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), bronzeMat);
+      collar.position.y = -0.02;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.034, 0.52, 6), bronzeMat);
+      pole.position.y = 0.24;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lanternPaper);
       body.scale.set(1.0, 1.32, 1.0);
-      body.position.y = 0.60;
-      const capTop = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.13, 8), bronzeMat);
-      capTop.position.y = 0.84;
-      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.07, 0.05, 8), bronzeMat);
-      capBot.position.y = 0.37;
+      body.position.y = 0.56;
+      const capTop = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.12, 8), bronzeMat);
+      capTop.position.y = 0.79;
+      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.05, 8), bronzeMat);
+      capBot.position.y = 0.34;
       const halo = new THREE.Sprite(lanternHaloMat);
-      halo.scale.set(1.45, 1.45, 1.0);
-      halo.position.y = 0.60;
-      lg.add(pole, body, capTop, capBot, halo);
+      halo.scale.set(0.96, 0.96, 1.0);
+      halo.position.y = 0.56;
+      lg.add(collar, pole, body, capTop, capBot, halo);
       root.add(lg);
       pierLanterns.push({ g: lg, phase: lx * 0.4 + lz });
     }
