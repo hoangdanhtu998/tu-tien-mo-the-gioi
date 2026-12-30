@@ -38,9 +38,10 @@ export function makeGround(N) {
       float near = 1.0 - smoothstep(30.0, 170.0, far);
       float slope = 1.0 - wn.y;
 
-      // grass: several greens and straw, never one hue
-      vec3 grass = mix(vec3(0.045,0.076,0.033), vec3(0.085,0.103,0.043), smoothstep(0.35,0.68,n1.r));
-      grass = mix(grass, vec3(0.155,0.140,0.065), smoothstep(0.55,0.80,n2.r)*0.55);
+      // grass: lush painterly Xianxia palette — deep jade, sunlit moss, warm straw & subtle wildflower flecks
+      vec3 grass = mix(vec3(0.038,0.074,0.034), vec3(0.088,0.114,0.046), smoothstep(0.30,0.68,n1.r));
+      grass = mix(grass, vec3(0.148,0.132,0.056), smoothstep(0.56,0.82,n2.r)*0.52);
+      grass = mix(grass, vec3(0.032,0.086,0.058), smoothstep(0.58,0.84,n1.b)*0.34); // cool jade-moss hollows
       grass *= 0.72 + 0.56*mix(n2.g, n3.g, near);
       // Fine, wind-laid blades break up the broad soil noise at walking distance.
       vec2 fiberP=p+vec2(n2.r-.5,n2.g-.5)*.32;
@@ -63,19 +64,20 @@ export function makeGround(N) {
       float isRock = smoothstep(0.27, 0.40, slope + (n2.r-0.5)*0.16 + (n1.r-0.5)*0.10);
       c = mix(c, rock, isRock);
 
-      // people: lanes and fields
+      // people: lanes and fields (organic edge breakup + sparkling rippled flooded paddies, zero flat grey boxes!)
       vec2 lq = p / ${LOCAL_HALF.toFixed(1)}; float inL = step(max(abs(lq.x),abs(lq.y)), 0.995);
       vec4 lm = texture2D(tLocal, lq*0.5+0.5) * inL;
-      float field = smoothstep(0.55, 0.92, lm.a) * inL;
-      vec3 crop = lm.g < 0.34 ? vec3(0.215,0.175,0.078) : (lm.g < 0.62 ? vec3(0.075,0.118,0.030) : vec3(0.060,0.080,0.032));
+      float fieldEdge = lm.a + (n2.r - 0.5) * 0.16 + (n3.g - 0.5) * 0.08;
+      float field = smoothstep(0.52, 0.88, fieldEdge) * inL;
+      vec3 crop = lm.g < 0.34 ? vec3(0.195,0.162,0.068) : (lm.g < 0.62 ? vec3(0.058,0.118,0.036) : vec3(0.048,0.084,0.038));
       float turn = floor(lm.g*37.0)*0.71; vec2 rd2 = vec2(cos(turn), sin(turn)); float hand = (n2.g-0.5)*3.5 + (n1.b-0.5)*5.0;
       float along = 0.5 + 0.5*sin(dot(p, vec2(-rd2.y, rd2.x))*8.5 + hand*2.0);
       float rows = (0.5 + 0.5*sin(dot(p, rd2)*7.0 + hand)) * mix(1.0, along, 0.6);
-      float rowK = 1.0 - smoothstep(18.0, 75.0, far);
-      crop *= (0.80 + 0.45*n3.g) * mix(1.0, 0.74 + 0.5*rows, rowK*0.8) * (0.82 + 0.36*n2.r);
-      c = mix(c, crop, field*(1.0-isRock)*0.92);
-      vec3 bund = mix(vec3(0.080,0.092,0.034), vec3(0.150,0.118,0.070), n2.g);
-      float bnd = 1.0 - smoothstep(0.10, 0.46, abs(lm.a-0.5)); c = mix(c, bund*(0.7+0.6*n3.g), bnd*0.8*inL*(1.0-isRock*0.5));
+      float rowK = 1.0 - smoothstep(22.0, 120.0, far);
+      crop *= (0.76 + 0.48*n3.g) * mix(1.0, 0.72 + 0.54*rows, rowK*0.85) * (0.78 + 0.44*n2.r);
+      c = mix(c, crop, field*(1.0-isRock)*0.88);
+      vec3 bund = mix(vec3(0.062,0.086,0.032), vec3(0.145,0.114,0.064), n2.g);
+      float bnd = 1.0 - smoothstep(0.10, 0.46, abs(lm.a-0.5)); c = mix(c, bund*(0.7+0.6*n3.g), bnd*0.82*inL*(1.0-isRock*0.5));
       float soilBody=smoothstep(.24,.76,n1.r*.54+n2.g*.30+n3.r*.16);
       float ironWash=smoothstep(.57,.83,n2.r*.67+n1.g*.33);
       vec3 dirt=mix(vec3(.126,.096,.063),vec3(.257,.203,.140),soilBody);
@@ -84,15 +86,18 @@ export function makeGround(N) {
       dirt=mix(dirt,vec3(.304,.253,.176),mineralSpeck*.12);
       dirt*=.84+.28*n3.g+.15*n1.b;
       c = mix(c, dirt, lm.r*0.92);
-      // flooded fields mirror the sky
+      // flooded fields mirror the sky with wind-rippled jade water & organic green rice shoots (never flat grey!)
       float wet = lm.b * field * (1.0-isRock);
-      vec2 wave = texture2D(tBump, p*0.12+uTime*0.01).rg-0.5;
+      vec2 wave = (texture2D(tBump, p*0.14+uTime*0.014).rg-0.5) * 1.45 + (texture2D(tBump, p*0.42-uTime*0.022).rg-0.5) * 0.75;
       if (wet > 0.01) {
-        float stand = smoothstep(0.38,0.62,n2.r*0.6+n1.g*0.4);   // some corners are planted, some still open water
-        float shoot = mix(0.36, smoothstep(0.42,0.85,rows*0.75+n3.g*0.45), rowK) * mix(0.35, 0.95, stand);
-        glow += pond(p, vW, wave, n2.r) * wet * (1.0-shoot);
-        c = mix(c, vec3(0.040,0.036,0.022), wet*0.75*(1.0-shoot));
-        wn = normalize(mix(wn, vec3(0.0,1.0,0.0), wet));
+        float stand = smoothstep(0.28,0.66,n2.r*0.55+n1.g*0.30+n3.r*0.15);   // organic lush rice clusters across paddy
+        float shoot = mix(0.46, smoothstep(0.36,0.82,rows*0.72+n3.g*0.48), rowK) * mix(0.42, 0.96, stand);
+        float openWater = wet * (1.0 - shoot);
+        vec3 pondRefl = pond(p, vW, wave, n2.r) * mix(vec3(0.68,0.82,0.78), vec3(0.95,0.92,0.82), smoothstep(0.3,0.8,n2.g));
+        glow += pondRefl * openWater * 0.72;
+        vec3 paddyWaterC = mix(vec3(0.032,0.056,0.044), vec3(0.054,0.072,0.042), n2.g);
+        c = mix(c, paddyWaterC, openWater * 0.82);
+        wn = normalize(mix(wn, normalize(vec3(wave.x * 0.24, 1.0, wave.y * 0.24)), wet * 0.85));
       }
       // shore: wet dark edge, then gravel and sand
       float sh = vW.y + (n2.g-0.5)*0.9 + (n3.r-0.5)*0.5;
@@ -101,14 +106,18 @@ export function makeGround(N) {
       c = mix(c, gravel, isShore);
       c *= mix(0.40, 1.0, smoothstep(0.02, 0.34, vW.y + (n3.g-0.5)*0.16));
 
-      // fine relief + AAA close-range micro-grain, karst cliff chiseling & sunlit mineral specular gleam!
+      // fine relief + AAA close-to-aerial micro-grain, karst cliff chiseling & sunlit mineral specular gleam!
       vec2 b1 = texture2D(tBump, p*0.31).rg-0.5, b2 = texture2D(tBump, p*0.035).rg-0.5;
+      vec2 bMid = texture2D(tBump, p*0.85).rg-0.5;
       vec2 bMicro = texture2D(tBump, p*2.65).rg-0.5;
+      vec4 nMid = texture2D(tNoise, p*0.78);
       vec4 nMicro = texture2D(tNoise, p*6.4);
-      float closeK = 1.0 - smoothstep(6.0, 42.0, far);
-      // Tactile pebble/soil/grass micro-contrast at walking distance (kills smooth flat ground!)
-      c *= mix(1.0, 0.78 + 0.42 * nMicro.g + 0.16 * (nMicro.r - 0.5), closeK * (1.0 - wet));
-      wn.xz += (b1*0.95*near + b2*0.62 + bMicro*1.15*closeK) * (1.0-isRock) * (1.0-wet) * (1.0+isShore*1.25);
+      float closeK = 1.0 - smoothstep(10.0, 88.0, far);
+      // Tactile wild-grass, moss & pebble breakup (crisp both on foot AND flying 40m high on Dragon!)
+      float tuft = smoothstep(0.28, 0.76, nMid.g * 0.58 + n3.r * 0.42);
+      c *= mix(1.0, 0.72 + 0.46 * tuft, (1.0 - isRock) * (1.0 - wet) * 0.65);
+      c *= mix(1.0, 0.76 + 0.46 * nMicro.g + 0.18 * (nMicro.r - 0.5), closeK * (1.0 - wet));
+      wn.xz += (b1*1.05*near + b2*0.72 + bMid*0.88*near + bMicro*1.25*closeK) * (1.0-isRock) * (1.0-wet) * (1.0+isShore*1.25);
       vec2 fiberN=texture2D(tBump,fiberUv).rg-.5;
       wn.xz+=fiberN*.38*near*(1.-isRock)*(1.-wet)*(1.-lm.r)*(1.-isShore);
       // Chiseled granite cliff strata, deep rock fractures & mossy crevices

@@ -19,10 +19,13 @@ const CSS = `
 export function makeHud({ travel, act, tier, setTier, fpsOn, mood, talk, workshop, sects: toSects }) {
   const root = document.createElement('div'); root.className = 'hud'; const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.append(root);
   const el = (tag, cls, text, to = root) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.append(e); return e; };
-  const top = el('div', 'top'), open = el('button', '', 'Đi tới', top), list = el('div', 'list', '', top), rows = new Map(); open.setAttribute('aria-expanded', 'false');
+  const top = el('div', 'top'), open = el('button', '', '✦ Dịch chuyển (Tele)', top), list = el('div', 'list', '', top), rows = new Map(); open.setAttribute('aria-expanded', 'false');
   const menu = (on = !list.classList.contains('open')) => { list.classList.toggle('open', on); open.setAttribute('aria-expanded', on); }; open.onclick = () => { menu(); open.blur(); };
-  for (const p of PLACES) { const b = el('button', '', nameOf(p), list); b.onclick = () => { menu(false); b.blur(); travel(p); }; rows.set(p.id, b); }
-  const set = el('div', 'set', 'Đồ họa', list), pick = el('div', 'tier', '', set); for (const [id, label] of [['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']]) { const b = el('button', id === tier ? 'on' : '', label, pick); b.onclick = () => setTier(id); }
+  for (const p of PLACES) { const b = el('button', '', `✦ Tele: ${nameOf(p)}`, list); b.onclick = () => { menu(false); b.blur(); travel(p); }; rows.set(p.id, b); }
+  const set = el('div', 'set', 'Đồ họa (Máy yếu / Cao)', list), pick = el('div', 'tier many', '', set); for (const [id, label] of [['potato', '⚡ Máy yếu'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', '✨ Cao nhất']]) { const b = el('button', id === tier ? 'on' : '', label, pick); b.onclick = () => setTier(id); }
+  // 1-click Weak-PC / High-Graphics toggle right on the main HUD!
+  const liteBtn = el('button', '', tier === 'potato' ? '⚡ Đang bật: Máy Yếu (Bật Cao)' : '⚡ Bản Máy Yếu (Không GPU)', top);
+  liteBtn.onclick = () => setTier(tier === 'potato' ? 'high' : 'potato');
   const look = el('div', 'set', 'Nét mặt', list), moods = el('div', 'many', '', look), moodB = new Map(); const setMood = (id) => { mood(id); moodB.forEach((b, k) => b.classList.toggle('on', k === id)); };
   for (const [id, label] of [[null, 'Tự nhiên'], ...Object.entries(MOODS).filter(([k]) => k !== 'calm').map(([k, [name]]) => [k, name])]) { const b = el('button', id === null ? 'on' : '', label, moods); b.onclick = () => { setMood(id); b.blur(); }; moodB.set(id, b); }
   const talkB = el('button', '', 'Nói', moods); talkB.onclick = () => { talkB.classList.toggle('on', talk()); talkB.blur(); };

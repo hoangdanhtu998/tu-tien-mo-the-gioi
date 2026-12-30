@@ -30,13 +30,18 @@ const drawnGround = (ground, q) => (x, z) => { const y = ground.userData.heightO
 
 export function createScene(canvas, tier = 'medium', placeId = null, walking = false, weather = 'auto') {
   const q = TIERS[tier] ?? TIERS.medium;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const isLite = tier === 'low' || tier === 'potato';
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: q.antialias !== false,
+    powerPreference: q.noGpu ? 'low-power' : 'high-performance',
+  });
   renderer.toneMapping = THREE.CustomToneMapping;
   renderer.info.autoReset = false;
   renderer.shadowMap.enabled = q.shadow > 0;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.5, 14000);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.5, q.far || 14000);
 
-  const tex = makeNoise(); U.tNoise.value = tex.tNoise; U.tBump.value = tex.tBump; U.tLeaf.value = makeLeaves();
+  const tex = makeNoise(q.noiseSize || 512); U.tNoise.value = tex.tNoise; U.tBump.value = tex.tBump; U.tLeaf.value = makeLeaves(q.leafSize || 512);
   const maps = makeMaps(q.maps); shadeHouses(maps);
   Object.assign(U.tNormal, { value: maps.normal }); U.tHeight.value = maps.height; U.tHor0.value = maps.hor0; U.tHor1.value = maps.hor1; U.tLocal.value = maps.local;
 
@@ -51,14 +56,15 @@ export function createScene(canvas, tier = 'medium', placeId = null, walking = f
   const terraces = makeTerraces(q.terrace), patches = makePatches(ground.userData.material, patchReach(q.grid));
   const village = makeVillage(), grass = makeGrass(q.grass, village.herbs), mist = makeMist(q.mist), rocks = makeRocks(q.rocks, village.boulders, q.pebbles);
   const walk = makeWalk({ ...village, trees: planted.trees, rocks: placeRocks(q.rocks, village.boulders), drawn: drawnGround(ground, q) });
-  const landmarks=makeLandmarks(tier==='low');
+  const landmarks=makeLandmarks(isLite);
   scene.add(...landmarks);
-  const lanterns=makeSquareLights(tier==='low');
-  const vista = makeXianxiaVista(tier === 'low');
-  const epicLandmarks = makeEpicLandmarks(tier === 'low');
-  const scenery = makeXianxiaScenery(tier === 'low');
+  const lanterns=makeSquareLights(isLite);
+  const vista = makeXianxiaVista(isLite);
+  const epicLandmarks = makeEpicLandmarks(isLite);
+  const scenery = makeXianxiaScenery(isLite);
+  if (q.noGpu) { vista.root.visible = false; scenery.root.visible = false; }
   scene.add(makeSky(), ground, water.mesh, forest.group, village.mesh, lanterns, terraces, patches, rocks.group, grass.mesh, mist, vista.root, epicLandmarks.root, scenery.root);
-  const rain=makeRain(tier);
+  const rain=makeRain(isLite ? 'low' : tier);
   scene.add(rain);
   spanCull(village.mesh); spanCull(terraces); scene.onBeforeRender = (r, s, cam) => ground.userData.cull(cam);
 
@@ -97,11 +103,13 @@ export function createScene(canvas, tier = 'medium', placeId = null, walking = f
     sun.target.position.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, b).addScaledVector(L.dir, d);
     sun.position.copy(sun.target.position).addScaledVector(L.dir, 350); sun.target.updateMatrixWorld();
     forest.update(camera.position); grass.update(camera.position); rocks.update(camera.position);
-    vista.update(t, camera.position.x, camera.position.z);
+    if (!q.noGpu) {
+      vista.update(t, camera.position.x, camera.position.z);
+      scenery.update(t, camera.position.x, camera.position.y, camera.position.z);
+    }
     epicLandmarks.update(t);
-    scenery.update(t, camera.position.x, camera.position.y, camera.position.z);
 
-    const detailRange=tier==='low'?62:104;
+    const detailRange=tier==='potato'?44:(tier==='low'?62:104);
     for(const place of landmarks)place.visible=camera.position.distanceToSquared(place.position)<detailRange*detailRange;
     const lampRange=camera.position.distanceToSquared(lanterns.position);
     lanterns.userData.shrine.visible=lampRange<90*90;

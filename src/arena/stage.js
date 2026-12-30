@@ -21,8 +21,8 @@ import { ARENA_REALMS, makeRealmSetpieces } from './realms.js';
 import { RING } from './rules.js';
 
 export function stage(canvas,tier,weather,mobile,reduced,hold,stoneWardenPreview=false){
-  const low=tier==='low'||mobile,q=TIERS[tier];
-  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'});
+  const low=tier==='low'||tier==='potato'||mobile,q=TIERS[tier]??TIERS.medium;
+  const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:q.noGpu?'low-power':'high-performance'});
   renderer.info.autoReset=false;renderer.toneMapping=T.CustomToneMapping;
   const camera=new T.PerspectiveCamera(48,1,.16,300),scene=new T.Scene();
   const scaling=resolution(renderer,mobile?1.22:q.dpr,!hold);

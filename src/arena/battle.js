@@ -1,6 +1,7 @@
 import { ARENA as A,SURFACE as S } from '../timing.js';
 import { confirm } from './contact.js';
 import { acquire, alive, dist, RING, roster, RULES, targetOf, verbs } from './rules.js';
+import { makeParry } from '../combat/parry.js';
 
 const dt=A.step;
 const air=Math.exp(-A.airDrag*dt),rooted=Math.exp(-A.rootDrag*dt),frozen=Math.exp(-A.iceDrag*dt);
@@ -25,9 +26,10 @@ export const condition=(m,t)=>m.hp<=0?'Tan rã':m.ice>t?'Đóng băng':m.pull?'B
 
 // Pure fixed-step simulation. Retiring a graphical effect never cancels a pending blow.
 export function makeBattle(player, emit=()=>{}){
-  const mobs=[],casts=[];
-  const state={player,mobs,casts};
+  const mobs=[],casts=[],parrySys=makeParry();
+  const state={player,mobs,casts,parry:parrySys.state};
   function restart(duel=false,t=0){
+    parrySys.reset();
     Object.assign(player,start,{v:0,turnUntil:0,turnRate:0,phase:0,hp:160,max:160,shield:0,ward:0,regen:0,immune:0,dash:0,dodge:0,hit:-10});
     Object.assign(player,{soak:0,polish:0});
     Object.assign(state,{duel,result:'',kills:0,total:0,combo:0,last:-10,ready:t,t});
@@ -130,11 +132,26 @@ export function makeBattle(player, emit=()=>{}){
     player.slideX=Math.sin(angle);player.slideZ=Math.cos(angle);
     return true;
   }
+  function parry(){
+    if(state.result)return false;
+    const ok=parrySys.trigger(state.t);
+    if(ok)emit('parry-stance',{t:state.t});
+    return ok;
+  }
   function strike(m,t){
     const w=m.wind;
     m.wind=null;m.swing=t;m.ready=t+A.rest[m.index]*(1-state.kills*.12);
     emit('strike',{t,aim:w,m});
     if(dist(w,player)>m.danger+.16||player.immune>t)return;
+    const deflect=parrySys.tryDeflect(t,m.attack);
+    if(deflect){
+      m.stun=Math.max(m.stun,t+deflect.staggerSec);
+      damage(m,deflect.counterDamage,'Phản Đòn!',t,'hit');
+      player.shield=Math.max(player.shield,24);
+      player.ward=t+2.5;
+      emit('parry',{t,m,...deflect});
+      return;
+    }
     const absorb=Math.min(player.shield,m.attack);
     player.shield-=absorb;player.hp=Math.max(0,player.hp-m.attack+absorb);
     player.hit=t;player.immune=t+A.safe;
@@ -260,6 +277,6 @@ export function makeBattle(player, emit=()=>{}){
     }
   }
   restart();
-  return {state,tick,attack,dodge,restart};
+  return {state,tick,attack,dodge,parry,restart};
 }
 

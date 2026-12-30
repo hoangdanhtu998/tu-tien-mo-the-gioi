@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { play,renderAt,setDraw } from '../render/clock.js';
 import { makePlayer } from '../player/player.js';
 import { makeInput } from '../player/input.js';
@@ -58,6 +59,20 @@ export function enterArena({canvas,body,face,person,tier,params}){
   const pass=makeSpellPass(w.renderer,{mobile,reduced,low:tier==='low',bloom:params.get('bloom')!=='0'});
   const spectacle=makeSpectacle(mobile||tier==='low');
   pass.scene.add(spectacle.group);
+  // 3D Glowing Golden Bagua Parry Hex-Shield Dome (flares cleanly when pressing `G`!)
+  const parryShield=new THREE.Group();
+  const parryHex=new THREE.Mesh(
+    new THREE.CircleGeometry(1.15,6),
+    new THREE.MeshBasicMaterial({color:'#ffe28a',transparent:true,opacity:0.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})
+  );
+  const parryRim=new THREE.Mesh(
+    new THREE.RingGeometry(1.02,1.18,6),
+    new THREE.MeshBasicMaterial({color:'#fff4c8',transparent:true,opacity:0.92,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})
+  );
+  parryShield.add(parryHex,parryRim);
+  parryShield.visible=false;
+  w.scene.add(parryShield);
+  let parryShowUntil=-10;
   let hitstop=0;
   const contacts=new WeakMap(),effects=[],sound=arenaSound(hold&&params.has('probe'));
   addEventListener('pagehide',e=>e.persisted?sound.clear():sound.dispose());
@@ -91,6 +106,8 @@ export function enterArena({canvas,body,face,person,tier,params}){
     switch(kind){
       case 'reset': me.resetEvade();w.reset();w.floor.reset();w.debris.clear();spectacle.reset();hitstop=0;break;
       case 'evade': me.evade(e.t,e.angle);w.floor.beginSkid(s.player,e.t,e.angle);spectacle.onEvade({x:s.player.x,z:s.player.z,angle:e.angle,t:e.t});break;
+      case 'parry-stance': parryShowUntil=e.t+0.42;spectacle.onCast({ox:s.player.x,oz:s.player.z,tx:s.player.x,tz:s.player.z,face:s.player.face,power:2,vfxScale:0.85,color:'#ffe48c',t:e.t});break;
+      case 'parry': parryShowUntil=e.t+0.55;hitstop=0.085;hud?.announce(`✦ PHẢN ĐÒN HOÀN HẢO ×${e.count} (+${e.counterDamage} ST)!`);spectacle.onImpact({x:e.m.x,z:e.m.z,face:s.player.face,power:5,vfxScale:1.4,color:'#ffdf78',t:e.t});break;
       case 'cast': {
         const {aim:a,rule:r,t}=e,school=SPELLS[r.id];
         const form=school.forms[r.move.vfx];
@@ -275,8 +292,17 @@ export function enterArena({canvas,body,face,person,tier,params}){
     if(paused)return;
     if(/^Digit[1-6]$/.test(e.code))key(Number(e.code.at(-1))-1);
     if(e.code==='Space'){e.preventDefault();dodge();}
+    if(e.code==='KeyG'){if(battle.parry())hud.announce('🛡️ Thế Đỡ Đòn (Parry · G)');}
     if(e.code==='KeyR')reset();
   });
+  // Clickable Parry (G) button for mouse/mobile players in Arena
+  const parryBtn=document.createElement('button');
+  parryBtn.type='button';
+  parryBtn.textContent='🛡️ Đỡ Đòn (G)';
+  parryBtn.style.cssText='position:fixed;right:18px;bottom:86px;z-index:22;background:rgba(16,22,32,.84);color:#ffe49c;border:1px solid rgba(244,214,140,.55);border-radius:8px;padding:9px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px)';
+  parryBtn.onclick=()=>{if(!paused&&battle.parry())hud.announce('🛡️ Thế Đỡ Đòn (Parry · G)');};
+  document.body.append(parryBtn);
+  addEventListener('pagehide',e=>{if(!e.persisted)parryBtn.remove();});
   const want=()=>{
     if(s.result||s.t<hero.dash||(battle.lunge&&s.t<battle.lunge.hit))return null;
     const i=read(),a=cam.yaw;
@@ -340,6 +366,13 @@ export function enterArena({canvas,body,face,person,tier,params}){
     const curT=hold?s.t:now;
     if(adminCfg.godMode)s.player.hp=s.player.max;
     spectacle.update(curT,me.body.world,effects.length>0||hero.dash>curT);
+    parryShield.visible=curT<parryShowUntil;
+    if(parryShield.visible){
+      parryShield.position.set(hero.x+Math.sin(hero.face)*0.95,1.05,hero.z+Math.cos(hero.face)*0.95);
+      parryShield.rotation.set(0,hero.face,curT*2.2);
+      const pulse=1.0+Math.sin(curT*28)*0.08;
+      parryShield.scale.setScalar(pulse);
+    }
     trungKy.update(curT,effects.length>0);
     weaponFx.update(curT);
     w.draw(curT,at,me,hold?s:interpolate(now),pass);

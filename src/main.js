@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import {performanceFor} from './combat/performance.js';
 import {RULES} from './arena/rules.js';
 import { createScene } from './render/scene.js';
-import { play, renderAt, setDraw } from './render/clock.js';
-import { TIERS } from './quality.js';
+import { play, renderAt, setDraw, setMaxFps } from './render/clock.js';
+import { TIERS, detectDefaultTier } from './quality.js';
 import { makePlayer, findSpot } from './player/player.js';
 import { fetchPerson, PEOPLE } from './player/person.js';
 import { wornFace } from './player/face-store.js';
@@ -14,6 +14,7 @@ import { makeMountSystem, MOUNTS, COMPANIONS } from './player/mounts.js';
 import { CULTIVATION_REALMS, getSectTheme } from './data/cultivation.js';
 import { makeHud, nameOf } from './ui/hud.js';
 import { makeSpellPreview } from './ui/spell-preview.js';
+import { makeSpellbook } from './ui/spellbook.js';
 import { PLACES } from './world/place-list.js';
 import { makeFight, makeFightView, sectOfPerson } from './combat/fight.js';
 import { makeFx } from './fx/engine.js';
@@ -31,7 +32,9 @@ import { attachAdminClient } from './data/admin-store.js';
 
 const params = new URLSearchParams(location.search), canvas = document.getElementById('view');
 const kept = (store, k) => { try { return store.getItem(k); } catch { return null; } }, keep = (store, k, v) => { try { store.setItem(k, v); } catch { /* private mode: play on without saving */ } };
-const tier = [params.get('q'), kept(localStorage, 'quality'), 'medium'].find((q) => q && TIERS[q]);
+const autoTier = detectDefaultTier();
+const tier = [params.get('q'), kept(localStorage, 'quality'), autoTier].find((q) => q && TIERS[q]);
+setMaxFps(TIERS[tier]?.maxFps || 0);
 const still = params.has('t'), who = params.get('who'), walking = who !== null || (!still && !params.has('tour') && !params.has('place'));
 const person = [params.get('p'), kept(localStorage, 'person'), 'lang-tieu'].find((id) => PEOPLE.some(([k]) => k === id)), coming = walking ? Promise.all([fetchPerson(person), wornFace(person)]) : null;
 if(walking&&!who&&params.has('arena')){
@@ -278,6 +281,14 @@ if (!walking) {                                              // scenery only: th
         else if (mode === 'night') { skyTimeOffset = 305 - now; world.setWeather('clear'); }
         else if (mode === 'rain') { skyTimeOffset = 115 - now; world.setWeather('rain'); }
       },
+      onEquipMount: (id) => applyMount(id),
+      onEquipWeapon: (id) => { weaponFx.setWeapon(id); keep(localStorage, 'weaponId', id); },
+      onChooseSect: (newSectId) => {
+        const u = new URL(location.href);
+        u.searchParams.set('mon', newSectId);
+        keepPlace();
+        location.href = u.href;
+      },
       say: (msg, t) => hud.say(msg, t ?? now),
     });
 
@@ -382,6 +393,19 @@ if (!walking) {                                              // scenery only: th
       }
     };
     makeSpellPreview({ sect, spawn, weather: params.get('weather'), chooseWeather: world.setWeather, closeTravel: () => hud.menu(false) });
+
+    // Bảng Ấn Thức (Spellbook UI for J/K/L/U/I/O combos — Hotkey: N)
+    const spellbook = makeSpellbook({ getSect: () => sect, onCastMove: (m) => spawn(sect, m) });
+    const sbBtn = document.createElement('button');
+    sbBtn.textContent = '📜 Ấn Thức (N)';
+    sbBtn.onclick = () => spellbook.toggle();
+    top.append(sbBtn);
+    new MutationObserver(() => { sbBtn.hidden = travelList.classList.contains('open'); }).observe(travelList, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'KeyN' && !e.repeat) spellbook.toggle();
+      if (e.code === 'Escape' && spellbook.isOpen()) spellbook.toggle(false);
+    });
 
     // Sleek Clickable J K L U I O Combo Dock at bottom-center (positioned above contextual sit/meditate button!)
     const comboDock = document.createElement('div');
