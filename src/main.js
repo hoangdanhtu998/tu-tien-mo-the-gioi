@@ -85,9 +85,6 @@ if (!walking) {                                              // scenery only: th
     assetsBtn.onclick=()=>{keepPlace();location.href='./assets.html';};
     const top=document.querySelector('.hud .top');
     top.append(arena,assetsBtn,adminBtn);
-    const travelList=top.querySelector('.list');
-    const visibility=()=>{const open=travelList.classList.contains('open');arena.hidden=open;assetsBtn.hidden=open;adminBtn.hidden=open;};
-    new MutationObserver(visibility).observe(travelList,{attributes:true,attributeFilter:['class']});
     attachAdminClient({
       getTelemetry:()=>({
         name:person,sect:sectOfPerson(person),mode:'Thế Giới Mở',

@@ -19,7 +19,7 @@ export function makeSpellbook({ getSect, onCastMove }) {
           <button class="rpg-btn" id="sb-close" type="button">Đóng (Esc)</button>
         </div>
         <div style="font-size:12px;color:#b8c6d8;margin-bottom:10px">
-          Nhấn chuỗi phím <b style="color:#ffdf86">J · K · L · U · I · O</b> theo đúng thứ tự để thi triển tuyệt kỹ (trong Đấu Trường nhấn <b style="color:#8ef0d2">G</b> để <b>Đỡ Đòn / Parry</b>).
+          Nhấn chuỗi phím <b style="color:#ffdf86">J · K · L · U · I · O</b> để thi triển tuyệt kỹ · Nhấn <b style="color:#ffe08a">G</b> để <b>Đỡ Đòn (Đấu Trường)</b> hoặc <b>Phản Lôi (⚡ Độ Kiếp 3D)</b>.
         </div>
         <div id="sb-list" style="display:grid;gap:7px"></div>
       </div>`;
@@ -46,6 +46,7 @@ export function makeSpellbook({ getSect, onCastMove }) {
   }
 
   modal.onclick = (e) => { if (e.target === modal) modal.hidden = true; };
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !modal.hidden) modal.hidden = true; });
   document.body.append(modal);
 
   function toggle(force) {

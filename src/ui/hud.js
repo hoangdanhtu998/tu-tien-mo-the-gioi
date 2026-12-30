@@ -20,7 +20,9 @@ export function makeHud({ travel, act, tier, setTier, fpsOn, mood, talk, worksho
   const root = document.createElement('div'); root.className = 'hud'; const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.append(root);
   const el = (tag, cls, text, to = root) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.append(e); return e; };
   const top = el('div', 'top'), open = el('button', '', '✦ Dịch chuyển (Tele)', top), list = el('div', 'list', '', top), rows = new Map(); open.setAttribute('aria-expanded', 'false');
-  const menu = (on = !list.classList.contains('open')) => { list.classList.toggle('open', on); open.setAttribute('aria-expanded', on); }; open.onclick = () => { menu(); open.blur(); };
+  const menu = (on = !list.classList.contains('open')) => { list.classList.toggle('open', on); open.setAttribute('aria-expanded', on); }; open.onclick = (e) => { e.stopPropagation(); menu(); open.blur(); };
+  addEventListener('pointerdown', (e) => { if (list.classList.contains('open') && !top.contains(e.target)) menu(false); });
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && list.classList.contains('open')) menu(false); });
   for (const p of PLACES) { const b = el('button', '', `✦ Tele: ${nameOf(p)}`, list); b.onclick = () => { menu(false); b.blur(); travel(p); }; rows.set(p.id, b); }
   const set = el('div', 'set', 'Đồ họa (Máy yếu / Cao)', list), pick = el('div', 'tier many', '', set); for (const [id, label] of [['potato', '⚡ Máy yếu'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', '✨ Cao nhất']]) { const b = el('button', id === tier ? 'on' : '', label, pick); b.onclick = () => setTier(id); }
   // 1-click Weak-PC / High-Graphics toggle right on the main HUD!

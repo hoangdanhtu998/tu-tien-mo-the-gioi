@@ -14,7 +14,7 @@ export const MARKET_TREASURES = MOUNTS
     id: m.id,
     name: m.name,
     kind: m.kind,
-    cost: m.kind === 'phap-bao' ? 8 + i * 5 : 24 + (i - 3) * 10,
+    cost: m.kind === 'phap-bao' ? 8 + i * 5 : Math.max(18, 24 + (i - 3) * 10),
     desc: m.desc,
   }));
 
