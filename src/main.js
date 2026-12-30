@@ -114,6 +114,7 @@ if (!walking) {                                              // scenery only: th
       const m = mountSys.setMount(id);
       keep(localStorage, 'mountId', m.id);
       me.setMountLift(m.lift);
+      me.follow.state.reach = m.camReach || 5.4;
       if (m.id !== 'none') hud.say(`🐉 Triệu hồi ${m.name} (Tốc độ ×${m.speedMult.toFixed(1)})`, now);
       else hud.say('✦ Thu hồi Pháp Bảo / Thú Cưỡi', now);
     };
@@ -125,6 +126,7 @@ if (!walking) {                                              // scenery only: th
     };
     mountSys.setMount(kept(localStorage, 'mountId') || 'none');
     me.setMountLift(mountSys.getLift());
+    if (mountSys.getLift() > 0) me.follow.state.reach = mountSys.getCamReach();
     mountSys.setCompanion(kept(localStorage, 'companionId') || 'none');
 
     // Sleek Pháp Bảo · Thú Cưỡi · Linh Thú Selector Button & Modal (Hotkey: V)

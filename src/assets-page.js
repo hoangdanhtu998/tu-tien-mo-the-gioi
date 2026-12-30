@@ -240,7 +240,7 @@ function renderContent() {
     const inspectMountOrComp = (isComp, item) => {
       clearStage();
       currentMode = 'mount';
-      activeMount = isComp ? buildCompanionModel(item.id) : buildMountModel(item.id);
+      activeMount = isComp ? buildCompanionModel(item.id, true) : buildMountModel(item.id, true);
       if (activeMount) {
         activeMount.root.position.y = isComp ? 0.82 : (item.kind === 'thu-cuoi' ? 1.15 : 0.72);
         scene.add(activeMount.root);

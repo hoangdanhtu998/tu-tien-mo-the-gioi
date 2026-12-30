@@ -26,7 +26,7 @@ export function makeFollow(walk, solid) {
   function rise() {
     for (let p = 0; p < 0.62; p += 0.04) { const [dx, dy, dz] = ray(0, c.pitch + p); let ok = true; for (let d = 0.6; ok && d <= c.reach; d += 0.4) ok = c.y + dy * d > walk.groundAt(c.x + dx * d, c.z + dz * d) + 0.45; if (ok) return p; } return 0.62;
   }
-  const drag = (dx, dy) => { c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -0.22, 1.15); c.rest = 0; }, zoom = (k) => { c.reach = clamp(c.reach * k, FOLLOW.near, FOLLOW.far); };
+  const drag = (dx, dy) => { c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -0.22, 1.15); c.rest = 0; }, zoom = (k) => { c.reach = clamp(c.reach * k, FOLLOW.near, Math.max(FOLLOW.far, 28)); };
   /** dt = 0 puts the camera in place at once. */
   function update(dt, who, height, guided) {
     const e = (lag) => (dt ? 1 - Math.exp(-dt / lag) : 1), k = e(FOLLOW.lag); c.x += (who.x - c.x) * k; c.y += (who.y + height - c.y) * k; c.z += (who.z - c.z) * k; c.rest += dt;

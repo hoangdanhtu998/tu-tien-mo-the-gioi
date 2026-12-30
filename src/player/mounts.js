@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export const MOUNTS = [
-  { id: 'none',        name: 'Đi bộ',                            kind: 'none',     lift: 0.00, speedMult: 1.00, desc: 'Du hành tự do bằng khinh công.' },
-  { id: 'ngu-kiem',    name: 'Thanh Liên Ngự Kiếm',              kind: 'phap-bao', lift: 0.92, speedMult: 1.75, desc: 'Pháp Bảo · Đứng trên phi kiếm ngọc vàng ngự phong lướt mây.' },
-  { id: 'kim-lien',    name: 'Cửu Phẩm Kim Liên Đài',            kind: 'phap-bao', lift: 0.88, speedMult: 1.55, desc: 'Pháp Bảo · Bảo tọa sen vàng 18 cánh tỏa linh quang.' },
-  { id: 'ho-lo',       name: 'Huyền Thiên Hồ Lô',                kind: 'phap-bao', lift: 0.95, speedMult: 1.65, desc: 'Pháp Bảo · Cổ hồ lô đồng ngọc phun sương vân khí.' },
-  { id: 'than-long',   name: 'Ứng Long · Ngũ Trảo Kim Long',     kind: 'thu-cuoi', lift: 1.24, speedMult: 2.05, desc: 'Thú Cưỡi Thần Thú · Kim Long 5 vuốt điêu khắc Blender chi tiết.' },
-  { id: 'linh-phuong', name: 'Chu Tước · Xích Viêm Linh Phượng', kind: 'thu-cuoi', lift: 1.20, speedMult: 2.00, desc: 'Thú Cưỡi Thần Thú · Phượng Hoàng lửa vỗ cánh 32 lông vũ.' },
+  { id: 'none',        name: 'Đi bộ',                            kind: 'none',     lift: 0.00, speedMult: 1.00, camReach: 5.4,  desc: 'Du hành tự do bằng khinh công.' },
+  { id: 'ngu-kiem',    name: 'Thanh Liên Cự Kiếm',               kind: 'phap-bao', lift: 2.40, speedMult: 1.85, camReach: 9.2,  desc: 'Pháp Bảo · Cự kiếm ngọc vàng 6.5m ngự không lướt mây.' },
+  { id: 'kim-lien',    name: 'Cửu Phẩm Kim Liên Đài',            kind: 'phap-bao', lift: 2.30, speedMult: 1.65, camReach: 9.0,  desc: 'Pháp Bảo · Bảo tọa sen vàng khổng lồ 18 cánh tỏa linh quang.' },
+  { id: 'ho-lo',       name: 'Huyền Thiên Cổ Hồ Lô',             kind: 'phap-bao', lift: 2.50, speedMult: 1.75, camReach: 9.4,  desc: 'Pháp Bảo · Cổ hồ lô khổng lồ phun sương vân khí.' },
+  { id: 'than-long',   name: 'Ứng Long · Thái Cổ Cự Long',       kind: 'thu-cuoi', lift: 4.80, speedMult: 2.35, camReach: 19.5, desc: 'Thú Cưỡi Thần Thú · Kim Long khổng lồ dài 26m uy chấn sơn hà.' },
+  { id: 'linh-phuong', name: 'Chu Tước · Cửu Thiên Thần Phượng', kind: 'thu-cuoi', lift: 4.50, speedMult: 2.25, camReach: 17.5, desc: 'Thú Cưỡi Thần Thú · Phượng Hoàng lửa sải cánh 20m rực trời.' },
 ];
 
 export const COMPANIONS = [
@@ -326,28 +326,54 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
   };
 }
 
-export function buildMountModel(id) {
-  if (id === 'ngu-kiem') return buildFlyingSword();
-  if (id === 'kim-lien') return buildGoldenLotus();
-  if (id === 'ho-lo') return buildCelestialGourd();
-  if (id === 'than-long') return buildGlbCreature('./mounts/celestial-dragon.glb', { scale: 0.72, yOffset: -0.44, swim: true, applyDragonScales: true });
-  if (id === 'linh-phuong') return buildGlbCreature('./mounts/fire-phoenix.glb', { scale: 0.82, yOffset: -0.46, flapWings: true });
+export function buildMountModel(id, isPreview = false) {
+  if (id === 'ngu-kiem') {
+    const m = buildFlyingSword();
+    if (!isPreview) m.root.scale.setScalar(2.35);
+    return m;
+  }
+  if (id === 'kim-lien') {
+    const m = buildGoldenLotus();
+    if (!isPreview) m.root.scale.setScalar(2.25);
+    return m;
+  }
+  if (id === 'ho-lo') {
+    const m = buildCelestialGourd();
+    if (!isPreview) m.root.scale.setScalar(2.35);
+    return m;
+  }
+  if (id === 'than-long') {
+    // TITAN 26m COLOSSAL GOLDEN DRAGON in Open World! (normal scale in Assets turntable)
+    return buildGlbCreature('./mounts/celestial-dragon.glb', {
+      scale: isPreview ? 0.72 : 3.65,
+      yOffset: isPreview ? -0.44 : -1.58,
+      swim: true, applyDragonScales: true,
+    });
+  }
+  if (id === 'linh-phuong') {
+    // TITAN 20m WINGSPAN VERMILION FIRE PHOENIX in Open World!
+    return buildGlbCreature('./mounts/fire-phoenix.glb', {
+      scale: isPreview ? 0.82 : 3.45,
+      yOffset: isPreview ? -0.46 : -1.52,
+      flapWings: true,
+    });
+  }
   return null;
 }
 
-export function buildCompanionModel(id) {
+export function buildCompanionModel(id, isPreview = false) {
   if (id === 'tieu-thanh-long') {
     return buildGlbCreature('./mounts/celestial-dragon.glb', {
-      scale: 0.22, yOffset: 0.0, swim: true, applyDragonScales: true,
+      scale: isPreview ? 0.24 : 0.72, yOffset: 0.0, swim: true, applyDragonScales: true,
       tint: { scale: '#1a7a8e', emissive: '#38c8dc', mane: '#6ce8ff', maneEmissive: '#88f4ff' },
     });
   }
   if (id === 'cuu-vi-ho') {
-    return buildGlbCreature('./mounts/nine-tail-fox.glb', { scale: 0.44, yOffset: 0.0, swim: true });
+    return buildGlbCreature('./mounts/nine-tail-fox.glb', { scale: isPreview ? 0.48 : 1.05, yOffset: 0.0, swim: true });
   }
   if (id === 'kim-o') {
     return buildGlbCreature('./mounts/fire-phoenix.glb', {
-      scale: 0.24, yOffset: 0.0, flapWings: true,
+      scale: isPreview ? 0.26 : 0.78, yOffset: 0.0, flapWings: true,
       tint: { scale: '#eab234', emissive: '#ffbe38' },
     });
   }
@@ -399,6 +425,7 @@ export function makeMountSystem(scene) {
     getCompanionId: () => curCompId,
     getLift: () => curMeta.lift,
     getSpeedMult: () => curMeta.speedMult,
+    getCamReach: () => curMeta.camReach || 5.4,
     update(t, px, py, pz, face) {
       if (curMount) {
         mountAnchor.position.set(px, py + curMeta.lift, pz);
@@ -406,14 +433,15 @@ export function makeMountSystem(scene) {
         curMount.update(t);
       }
       if (curComp) {
-        // Orbit gently beside & slightly behind the player's right shoulder!
+        // Orbit majestically beside & slightly above the rider (wider when on a Titan mount!)
         const rightX = Math.cos(face), rightZ = -Math.sin(face);
         const backX = -Math.sin(face), backZ = -Math.cos(face);
-        const sway = Math.sin(t * 1.4) * 0.28;
+        const wide = curMeta.lift > 2.0 ? 3.2 : 1.75;
+        const sway = Math.sin(t * 1.4) * 0.42;
         compAnchor.position.set(
-          px + rightX * (1.28 + sway * 0.4) + backX * 0.45,
-          py + curMeta.lift + 1.52 + Math.sin(t * 2.2) * 0.16,
-          pz + rightZ * (1.28 + sway * 0.4) + backZ * 0.45,
+          px + rightX * (wide + sway) + backX * 0.85,
+          py + curMeta.lift + 2.15 + Math.sin(t * 2.2) * 0.26,
+          pz + rightZ * (wide + sway) + backZ * 0.85,
         );
         compAnchor.rotation.y = face + Math.sin(t * 1.1) * 0.18;
         curComp.update(t);
