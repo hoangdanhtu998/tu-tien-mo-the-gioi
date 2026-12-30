@@ -33,13 +33,13 @@ export function makePlayer(world, start, data) {
   const P = newPose(), A = newPose(), Z = newPose(); world.scene.add(body.mesh); let last = null, owed = 0;
   U.uWho.value.w = 1; follow.state.yaw = start.face;
 
-  let folded = 0;
+  let folded = 0, mountLift = 0;
   const casting = makeCastPose();
   const river=data.id==='thuy-vu'?makeRiverPose():null;
   const evading=makeEvadePose();
   let lunge=null;
   function draw(o, time = o.t) {
-    let y = o.y, x = o.x, z = o.z, face = o.face, k = 0;
+    let y = o.y + (o.seat ? 0 : mountLift), x = o.x, z = o.z, face = o.face, k = 0;
     const g = (ahead, side) => clamp(walk.feetAt(x + Math.sin(face) * ahead + Math.cos(face) * side, z + Math.cos(face) * ahead - Math.sin(face) * side) - y, -0.55, 0.55);
     const evade=o.seat?null:evading.sample(time,face)??sampleLunge(lunge,time,face);
     stride(A, o, g, casting.prepare(time, o.v, !!o.seat)+(evade?.crouch??0),evade);
@@ -73,5 +73,5 @@ export function makePlayer(world, start, data) {
   }
   return { cast(move,form,t,hits){casting.trigger(move,form,t,hits);river?.trigger(move,t);},
     resetCast(){casting.reset();river?.reset();}, evade(t,a){lunge=null;evading.trigger(t,a);},
-    resetEvade(){lunge=null;evading.reset();}, lunge(l){lunge=l;}, setMood(m) { chosen = m; }, update, still, skip, mover, follow, routes, seatNear, body, strideOf };
+    resetEvade(){lunge=null;evading.reset();}, lunge(l){lunge=l;}, setMood(m) { chosen = m; }, setMountLift(h) { mountLift = h || 0; }, update, still, skip, mover, follow, routes, seatNear, body, strideOf };
 }

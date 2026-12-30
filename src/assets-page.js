@@ -5,6 +5,7 @@ import { U } from './world/air.js';
 import { PEOPLE, fetchPerson, makePerson } from './player/person.js';
 import { newPose, stride } from './player/gait.js';
 import { WEAPONS, buildWeaponPreview } from './player/weapons.js';
+import { MOUNTS, COMPANIONS, buildMountModel, buildCompanionModel } from './player/mounts.js';
 import { OUTFIT_DYES, WARDROBE_PRESETS } from './player/wardrobe.js';
 import { SECTS } from './data/sects.js';
 import { MOVES } from './combat/moves.js';
@@ -58,6 +59,7 @@ const view = { yaw: 0.42, pitch: 0.14, reach: 3.6, targetY: 0.92 };
 let currentMode = 'character'; // 'character' | 'weapon'
 let activePerson = null;
 let activeWeapon = null;
+let activeMount = null;
 const pose = newPose();
 const flat = () => 0;
 
@@ -72,6 +74,10 @@ function clearStage() {
       if (o.isMesh) { o.geometry?.dispose(); o.material?.dispose?.(); }
     });
     activeWeapon = null;
+  }
+  if (activeMount) {
+    scene.remove(activeMount.root);
+    activeMount = null;
   }
 }
 
@@ -157,6 +163,7 @@ function tick(nowMs) {
   if (activeWeapon) {
     for (const fn of activeWeapon.anims) fn(t);
   }
+  if (activeMount) activeMount.update(t);
 
   const ex = Math.sin(view.yaw) * Math.cos(view.pitch) * view.reach;
   const ey = Math.max(0.15, view.targetY + Math.sin(view.pitch) * view.reach);
@@ -170,9 +177,11 @@ requestAnimationFrame(tick);
 
 // --- Tabs & Asset Catalog UI ---
 const totalSkills = Object.values(MOVES).reduce((s, a) => s + a.length, 0);
+const totalMounts = MOUNTS.filter((m) => m.id !== 'none').length + COMPANIONS.filter((c) => c.id !== 'none').length;
 const TABS = [
   ['chars', `Nhân Vật 3D (${PEOPLE.length})`],
   ['weapons', `Thần Binh 3D (${WEAPONS.length - 1})`],
+  ['mounts', `🐉 Pháp Bảo & Linh Thú (${totalMounts})`],
   ['skills', `Chiêu Thức (${SECTS.length} phái · ${totalSkills})`],
   ['wardrobe', `Bộ Preset (${WARDROBE_PRESETS.length}) & Nhuộm (${OUTFIT_DYES.length})`],
 ];
@@ -227,6 +236,56 @@ function renderContent() {
       grid.append(card);
     }
     contentEl.append(grid);
+  } else if (activeTab === 'mounts') {
+    const inspectMountOrComp = (isComp, item) => {
+      clearStage();
+      currentMode = 'mount';
+      activeMount = isComp ? buildCompanionModel(item.id) : buildMountModel(item.id);
+      if (activeMount) {
+        activeMount.root.position.y = isComp ? 0.82 : (item.kind === 'thu-cuoi' ? 1.15 : 0.72);
+        scene.add(activeMount.root);
+      }
+      view.reach = item.id === 'than-long' ? 8.6 : item.id === 'linh-phuong' ? 7.6 : isComp ? 2.1 : 3.4;
+      view.targetY = isComp ? 0.82 : (item.kind === 'thu-cuoi' ? 0.90 : 0.65);
+      view.yaw = 0.78;
+      view.pitch = 0.20;
+      titleEl.textContent = item.name;
+      metaEl.textContent = `${item.desc} · Kéo chuột xoay 360°`;
+      openStudioBtn.textContent = 'Triệu hồi vào Thế Giới Mở ↗';
+      openStudioBtn.href = './index.html';
+      openStudioBtn.onclick = () => {
+        try { localStorage.setItem(isComp ? 'companionId' : 'mountId', item.id); } catch {}
+      };
+    };
+
+    const h1 = document.createElement('h3');
+    h1.textContent = '🐉 Pháp Bảo & Thú Cưỡi 3D (Blender Sculpted)';
+    h1.style.cssText = 'color:#f4d68c;margin:0 0 10px;font-size:14px';
+    const g1 = document.createElement('div');
+    g1.className = 'grid';
+    for (const m of MOUNTS) {
+      if (m.id === 'none') continue;
+      const card = document.createElement('div');
+      card.className = 'card' + (selectedCardId === m.id ? ' on' : '');
+      card.innerHTML = `<h3>${m.kind === 'thu-cuoi' ? '🐉' : '✨'} ${m.name}</h3><p>${m.desc}</p><p style="color:#8ef0d2">Tốc độ ×${m.speedMult.toFixed(2)}</p>`;
+      card.onclick = () => { selectedCardId = m.id; renderContent(); inspectMountOrComp(false, m); };
+      g1.append(card);
+    }
+
+    const h2 = document.createElement('h3');
+    h2.textContent = '🦊 Linh Thú Đồng Hành (Bay bên vai)';
+    h2.style.cssText = 'color:#f4d68c;margin:18px 0 10px;font-size:14px';
+    const g2 = document.createElement('div');
+    g2.className = 'grid';
+    for (const c of COMPANIONS) {
+      if (c.id === 'none') continue;
+      const card = document.createElement('div');
+      card.className = 'card' + (selectedCardId === c.id ? ' on' : '');
+      card.innerHTML = `<h3>🦊 ${c.name}</h3><p>${c.desc}</p>`;
+      card.onclick = () => { selectedCardId = c.id; renderContent(); inspectMountOrComp(true, c); };
+      g2.append(card);
+    }
+    contentEl.append(h1, g1, h2, g2);
   } else if (activeTab === 'skills') {
     const bar = document.createElement('div');
     bar.className = 'filter-bar';

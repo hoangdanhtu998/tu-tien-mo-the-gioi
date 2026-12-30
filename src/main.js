@@ -10,6 +10,7 @@ import { wornFace } from './player/face-store.js';
 import { makeInput } from './player/input.js';
 import { makeTrungKyTier } from './player/trung-ky.js';
 import { makeWeaponHolder, DEFAULT_WEAPON_BY_PERSON } from './player/weapons.js';
+import { makeMountSystem, MOUNTS, COMPANIONS } from './player/mounts.js';
 import { CULTIVATION_REALMS, getSectTheme } from './data/cultivation.js';
 import { makeHud, nameOf } from './ui/hud.js';
 import { makeSpellPreview } from './ui/spell-preview.js';
@@ -106,6 +107,73 @@ if (!walking) {                                              // scenery only: th
     weaponFx.setWeapon(kept(localStorage, 'weaponId') || DEFAULT_WEAPON_BY_PERSON[person] || 'mac-van-but');
     weaponFx.setStance(kept(localStorage, 'weaponStance') || 'hand');
     world.scene.add(weaponFx.root);
+
+    // Pháp Bảo, Thú Cưỡi (Blender-Sculpted Dragon & Phoenix) & Linh Thú Đồng Hành
+    const mountSys = makeMountSystem(world.scene);
+    const applyMount = (id) => {
+      const m = mountSys.setMount(id);
+      keep(localStorage, 'mountId', m.id);
+      me.setMountLift(m.lift);
+      if (m.id !== 'none') hud.say(`🐉 Triệu hồi ${m.name} (Tốc độ ×${m.speedMult.toFixed(1)})`, now);
+      else hud.say('✦ Thu hồi Pháp Bảo / Thú Cưỡi', now);
+    };
+    const applyCompanion = (id) => {
+      const c = mountSys.setCompanion(id);
+      keep(localStorage, 'companionId', c.id);
+      if (c.id !== 'none') hud.say(`🦊 Linh Thú đồng hành: ${c.name}`, now);
+      else hud.say('✦ Thu hồi Linh Thú', now);
+    };
+    mountSys.setMount(kept(localStorage, 'mountId') || 'none');
+    me.setMountLift(mountSys.getLift());
+    mountSys.setCompanion(kept(localStorage, 'companionId') || 'none');
+
+    // Sleek Pháp Bảo · Thú Cưỡi · Linh Thú Selector Button & Modal (Hotkey: V)
+    const mountBtn = document.createElement('button');
+    mountBtn.textContent = '🐉 Pháp Bảo · Thú Cưỡi (V)';
+    top.append(mountBtn);
+    const mountModal = document.createElement('div');
+    mountModal.className = 'rpg-modal';
+    mountModal.hidden = true;
+    const renderMountModal = () => {
+      const curM = mountSys.getMountId(), curC = mountSys.getCompanionId();
+      mountModal.innerHTML = `<div class="rpg-box" style="width:min(540px,94vw);max-height:86vh;overflow:auto">
+        <div class="rpg-box-head"><h3>🐉 Pháp Bảo · Thú Cưỡi · Linh Thú</h3><button class="rpg-btn" id="m-close" type="button">Đóng</button></div>
+        <div style="font-size:12px;color:#f4d68c;margin-bottom:6px;font-weight:600">PHÁP BẢO & THÚ CƯỠI (Ngự không · Tăng tốc)</div>
+        <div id="m-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px;margin-bottom:14px"></div>
+        <div style="font-size:12px;color:#8ef0d2;margin-bottom:6px;font-weight:600">LINH THÚ ĐỒNG HÀNH (Bay lượn bên vai)</div>
+        <div id="c-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px"></div>
+      </div>`;
+      mountModal.querySelector('#m-close').onclick = () => { mountModal.hidden = true; };
+      const mList = mountModal.querySelector('#m-list');
+      for (const m of MOUNTS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rpg-btn';
+        b.style.cssText = `text-align:left;padding:9px 10px;border-color:${curM === m.id ? '#ffdf86' : 'rgba(226,201,143,.28)'};background:${curM === m.id ? 'rgba(226,201,143,.22)' : 'rgba(20,26,38,.9)'}`;
+        b.innerHTML = `<div style="font-weight:700;color:#ffe6a2">${m.name}</div><div style="font-size:11px;color:#b8c4d4;margin-top:2px">${m.desc}</div>`;
+        b.onclick = () => { applyMount(m.id); renderMountModal(); };
+        mList.append(b);
+      }
+      const cList = mountModal.querySelector('#c-list');
+      for (const c of COMPANIONS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rpg-btn';
+        b.style.cssText = `text-align:left;padding:9px 10px;border-color:${curC === c.id ? '#8ef0d2' : 'rgba(226,201,143,.28)'};background:${curC === c.id ? 'rgba(88,226,196,.18)' : 'rgba(20,26,38,.9)'}`;
+        b.innerHTML = `<div style="font-weight:700;color:#9ef6df">${c.name}</div><div style="font-size:11px;color:#b8c4d4;margin-top:2px">${c.desc}</div>`;
+        b.onclick = () => { applyCompanion(c.id); renderMountModal(); };
+        cList.append(b);
+      }
+    };
+    mountBtn.onclick = () => { mountModal.hidden = !mountModal.hidden; if (!mountModal.hidden) renderMountModal(); };
+    mountModal.onclick = (e) => { if (e.target === mountModal) mountModal.hidden = true; };
+    document.body.append(mountModal);
+    addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'KeyV') { mountModal.hidden = !mountModal.hidden; if (!mountModal.hidden) renderMountModal(); }
+      if (e.code === 'Escape' && !mountModal.hidden) mountModal.hidden = true;
+    });
+    new MutationObserver(() => { mountBtn.hidden = travelList.classList.contains('open'); }).observe(travelList, { attributes: true, attributeFilter: ['class'] });
     me.body.setOutfitDye(kept(localStorage, 'outfitDye') || 'original');
     const applyWorldRealm = (lvl) => {
       realmLevel = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, lvl | 0));
@@ -263,6 +331,7 @@ if (!walking) {                                              // scenery only: th
       me.body.uniforms.uDrench.value.z = t;
       trungKy.update(t, me.mover.state.v > 0.25);
       weaponFx.update(t);
+      mountSys.update(t, at.x, me.mover.state.y, at.z, me.mover.state.face);
       spectacle.update(t, me.body.world, effects.length > 0);
       rpg?.update(t, at.x, at.y, at.z, me.mover.state.face);
       updateWorldMotes(t, at.x, at.y, at.z);
