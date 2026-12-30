@@ -93,29 +93,38 @@
 
     <section class="grid-4">
       <div class="kpi"><small>Người chơi trực tuyến</small><b id="kpiOnline">0 / 10</b></div>
+      <div class="kpi"><small>🟢 Người thật / 🤖 Bot</small><b id="kpiHumanBot" style="font-size:20px">0 thật · 0 bot</b></div>
+      <div class="kpi"><small>🌐 IP duy nhất (24h)</small><b id="kpiUniqueIps">0 IP</b></div>
       <div class="kpi"><small>Tổng giờ chơi tích lũy</small><b id="kpiHours">00:00:00</b></div>
-      <div class="kpi"><small>Cảnh giới đang áp dụng</small><b id="kpiRealm" style="font-size:17px">Tự do</b></div>
-      <div class="kpi"><small>Tổng sát thương phiên</small><b id="kpiDmg">0</b></div>
+      <div class="kpi" hidden><small>Cảnh giới đang áp dụng</small><b id="kpiRealm">Tự do</b></div>
+      <div class="kpi" hidden><small>Tổng sát thương phiên</small><b id="kpiDmg">0</b></div>
     </section>
 
     <section class="card">
       <h2>
-        <span>Danh Sách Người Chơi & Thời Gian Chơi (Tối đa 10 slot)</span>
+        <span>Phân Loại Người Thật vs Bot & Theo Dõi Theo IP</span>
         <div class="row">
+          <select id="filterVerdict" style="padding:6px 10px;font-size:12px">
+            <option value="all">Tất cả phiên</option>
+            <option value="human">🟢 Chỉ Người thật</option>
+            <option value="suspect">🟡 Chỉ Nghi vấn</option>
+            <option value="bot">🤖 Chỉ Bot / Headless</option>
+          </select>
           <button id="healAllBtn" class="primary">Hồi Đầy Máu Tất Cả</button>
           <button id="resetAllBtn">Reset Trận Đấu</button>
         </div>
       </h2>
+      <div id="ipSummaryBar" class="row" style="margin-bottom:10px;gap:6px"></div>
       <div style="overflow-x:auto">
         <table>
           <thead>
             <tr>
-              <th>Trạng thái</th><th>Mã phiên</th><th>Nhân vật / Môn phái</th><th>Chế độ & Vị trí</th>
-              <th>Cảnh giới</th><th>Giờ chơi</th><th>HP</th><th>Sát thương / Hạ</th><th>Thao tác</th>
+              <th>Trạng thái</th><th>Phân loại</th><th>IP · Vị trí · Nhà mạng</th><th>Thiết bị & Tương tác</th>
+              <th>Nhân vật / Vị trí</th><th>Giờ chơi</th><th>HP</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody id="playerRows">
-            <tr><td colspan="9" style="color:var(--muted);text-align:center;padding:18px">Chưa có tab game nào đang mở. Hãy mở Đấu trường hoặc Thế giới mở để xem dữ liệu trực tiếp.</td></tr>
+            <tr><td colspan="8" style="color:var(--muted);text-align:center;padding:18px">Chưa có tab game nào đang mở. Hãy mở Đấu trường hoặc Thế giới mở để xem dữ liệu trực tiếp.</td></tr>
           </tbody>
         </table>
       </div>

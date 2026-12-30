@@ -9,6 +9,7 @@ import {
   sendAdminCommand,
   readPlayers,
   removePlayerRecord,
+  fetchCloudPlayers,
 } from '../data/admin-store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -205,34 +206,95 @@ $('importFile').onchange = async () => {
   } catch { toast('Tệp JSON không hợp lệ.'); }
 };
 
-// --- Live Player Roster Refresh ---
+// --- Live Player Roster Refresh (with Cloudflare Real-User vs Bot & IP Grouping!) ---
+let cloudData = null;
+const filterEl = $('filterVerdict');
+if (filterEl) filterEl.onchange = () => renderPlayers();
+
+async function pollCloudPlayers() {
+  const res = await fetchCloudPlayers();
+  if (res && Array.isArray(res.players)) {
+    cloudData = res;
+    renderPlayers();
+  }
+}
+
 function renderPlayers() {
-  const list = readPlayers();
-  const onlineCount = list.filter((p) => p.online).length;
-  const totalSec = list.reduce((a, p) => a + (p.totalSeconds || 0), 0);
-  const totalDmg = list.reduce((a, p) => a + (p.damage || 0), 0);
+  const localList = readPlayers();
+  const mergedMap = new Map();
+  for (const p of localList) mergedMap.set(p.id, p);
+  if (cloudData?.players) {
+    for (const cp of cloudData.players) {
+      const prev = mergedMap.get(cp.id) || {};
+      mergedMap.set(cp.id, { ...prev, ...cp, online: Boolean(cp.online || prev.online) });
+    }
+  }
+  const allList = [...mergedMap.values()].sort((a, b) => Number(b.online) - Number(a.online) || (b.lastSeen || 0) - (a.lastSeen || 0));
+
+  const onlineCount = allList.filter((p) => p.online).length;
+  const totalSec = allList.reduce((a, p) => a + (p.totalSeconds || 0), 0);
+  const totalDmg = allList.reduce((a, p) => a + (p.damage || 0), 0);
+  const humans = allList.filter((p) => (p.verdict || 'human') === 'human').length;
+  const bots = allList.filter((p) => p.verdict === 'bot').length;
+  const suspects = allList.filter((p) => p.verdict === 'suspect').length;
+
+  const ipMap = new Map();
+  for (const p of allList) {
+    const ip = p.ip || 'Local (127.0.0.1)';
+    if (!ipMap.has(ip)) ipMap.set(ip, { ip, country: p.country || 'VN', city: p.city || '', isp: p.isp || '', count: 0, online: 0, verdict: p.verdict || 'human' });
+    const g = ipMap.get(ip);
+    g.count++;
+    if (p.online) g.online++;
+    if (p.verdict === 'bot') g.verdict = 'bot';
+  }
 
   $('kpiOnline').textContent = `${onlineCount} / 10`;
+  if ($('kpiHumanBot')) $('kpiHumanBot').textContent = `${humans} thật · ${suspects} nghi · ${bots} bot`;
+  if ($('kpiUniqueIps')) $('kpiUniqueIps').textContent = `${ipMap.size} IP`;
   $('kpiHours').textContent = fmtTime(totalSec);
-  $('kpiDmg').textContent = totalDmg.toLocaleString('vi-VN');
+  if ($('kpiDmg')) $('kpiDmg').textContent = totalDmg.toLocaleString('vi-VN');
+
+  const ipBar = $('ipSummaryBar');
+  if (ipBar) {
+    ipBar.innerHTML = '';
+    for (const g of ipMap.values()) {
+      const tag = document.createElement('span');
+      tag.className = 'badge';
+      const icon = g.verdict === 'bot' ? '🤖' : g.verdict === 'suspect' ? '🟡' : '🟢';
+      tag.textContent = `${icon} ${g.ip}${g.city ? ` (${g.city}, ${g.country})` : g.country ? ` (${g.country})` : ''} · ${g.count} phiên${g.online ? ` (${g.online} online)` : ''}`;
+      ipBar.append(tag);
+    }
+  }
+
+  const fVal = filterEl ? filterEl.value : 'all';
+  const list = fVal === 'all' ? allList : allList.filter((p) => (p.verdict || 'human') === fVal);
 
   const tbody = $('playerRows');
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:18px">Chưa có tab game nào đang mở. Hãy mở Đấu trường hoặc Thế giới mở để xem người chơi trực tiếp.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:18px">Chưa có phiên nào khớp bộ lọc. Hãy mở game để xem IP & phân loại Người thật / Bot trực tiếp.</td></tr>';
     return;
   }
   tbody.innerHTML = '';
-  for (const p of list.slice(0, 10)) {
+  for (const p of list.slice(0, 20)) {
+    const v = p.verdict || 'human';
+    const vBadge = v === 'bot'
+      ? '<span class="badge" style="border-color:rgba(255,100,90,.55);color:#ff9e94">🤖 Bot</span>'
+      : v === 'suspect'
+        ? '<span class="badge" style="border-color:rgba(250,205,90,.55);color:#ffe08a">🟡 Nghi vấn</span>'
+        : '<span class="badge" style="border-color:rgba(91,194,126,.55);color:#8ff0b0">🟢 Người thật</span>';
+    const ipStr = p.ip || 'Local (127.0.0.1)';
+    const locStr = [p.city, p.country].filter(Boolean).join(', ');
+    const ispStr = p.isp || (p.ip ? 'Residential / Unknown' : 'Localhost');
+    const acts = `${p.humanMoves || 0} chuột · ${p.humanClicks || 0} click · ${p.humanKeys || 0} phím`;
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><span class="badge"><i class="dot ${p.online ? '' : 'off'}"></i>${p.online ? 'Online' : 'Offline'}</span></td>
-      <td><code>${p.id}</code></td>
-      <td><b>${p.name || 'tu-si'}</b><br><span style="color:var(--muted);font-size:12px">${p.sect || 'tan-tu'}</span></td>
-      <td>${p.mode || 'Arena'} · <span style="color:var(--gold2)">${p.location || '—'}</span></td>
-      <td>${p.realm || 'Trúc Cơ Sơ Kỳ'}</td>
+      <td><span class="badge"><i class="dot ${p.online ? '' : 'off'}"></i>${p.online ? 'Online' : 'Offline'}</span><div style="font-size:11px;color:var(--muted);margin-top:3px"><code>${p.id}</code></div></td>
+      <td>${vBadge}<div style="font-size:11px;color:var(--muted);margin-top:3px">${p.verdictLabel || ''}${p.verdictReasons?.length ? ` (${p.verdictReasons.join(', ')})` : ''}</div></td>
+      <td><b><code>${ipStr}</code></b><div style="font-size:11px;color:var(--muted)">${locStr || '—'} · ${ispStr}</div></td>
+      <td><div>${p.device || 'Desktop'}</div><div style="font-size:11px;color:var(--muted)">${acts}</div></td>
+      <td><b>${p.name || 'tu-si'}</b> <span style="color:var(--muted);font-size:11px">(${p.sect || 'tan-tu'})</span><div style="font-size:11px;color:var(--gold2)">${p.mode || 'Arena'} · ${p.location || '—'}</div></td>
       <td><code>${fmtTime(p.totalSeconds)}</code></td>
       <td>${p.hp ?? 160} / ${p.maxHp ?? 160}</td>
-      <td>${p.damage ?? 0} / ${p.kills ?? 0}</td>
       <td class="row">
         <button data-act="heal">Hồi máu</button>
         <button data-act="kick" class="danger">Kick</button>
@@ -244,7 +306,9 @@ function renderPlayers() {
 }
 
 renderPlayers();
-setInterval(renderPlayers, 2000);
+pollCloudPlayers();
+setInterval(renderPlayers, 2500);
+setInterval(pollCloudPlayers, 4000);
 if (typeof BroadcastChannel !== 'undefined') {
   const ch = new BroadcastChannel('tu-tien-admin-sync');
   ch.addEventListener('message', renderPlayers);

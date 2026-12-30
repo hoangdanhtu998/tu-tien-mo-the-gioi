@@ -108,6 +108,17 @@ export function attachAdminClient({ getTelemetry, onConfig, onCommand }) {
 
   const startedAt = Date.now();
   let lastCmdId = 0;
+  let humanMoves = 0, humanClicks = 0, humanKeys = 0;
+  const onMove = () => { humanMoves++; };
+  const onClick = () => { humanClicks++; };
+  const onKey = () => { humanKeys++; };
+  addEventListener('pointermove', onMove, { passive: true });
+  addEventListener('pointerdown', onClick, { passive: true });
+  addEventListener('touchstart', onClick, { passive: true });
+  addEventListener('keydown', onKey, { passive: true });
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const deviceLabel = `${isMobile ? 'Mobile' : 'Desktop'} ${screen.width}×${screen.height}`;
+  const isWebdriver = Boolean(navigator.webdriver);
 
   function heartbeat() {
     try {
@@ -120,6 +131,13 @@ export function attachAdminClient({ getTelemetry, onConfig, onCommand }) {
         ...prev,
         ...info,
         id: sid,
+        device: deviceLabel,
+        isWebdriver,
+        humanMoves,
+        humanClicks,
+        humanKeys,
+        verdict: isWebdriver ? 'bot' : (humanClicks + humanKeys + humanMoves > 0 ? 'human' : 'suspect'),
+        verdictLabel: isWebdriver ? 'Bot / Headless' : (humanClicks + humanKeys + humanMoves > 0 ? 'Người thật' : 'Chưa tương tác'),
         totalSeconds: (prev.totalSeconds || 0) + (deltaSec > 0 && deltaSec <= 10 ? deltaSec : 0),
         lastSeen: Date.now(),
       };
@@ -182,8 +200,24 @@ export function attachAdminClient({ getTelemetry, onConfig, onCommand }) {
     sid,
     dispose() {
       clearInterval(timer);
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerdown', onClick);
+      removeEventListener('touchstart', onClick);
+      removeEventListener('keydown', onKey);
       ch?.removeEventListener('message', handleMsg);
       removeEventListener('storage', handleStorage);
     },
   };
+}
+
+export async function fetchCloudPlayers() {
+  const cfg = readAdminConfig();
+  if (!cfg.apiEndpoint) return null;
+  try {
+    const res = await fetch(`${cfg.apiEndpoint.replace(/\/$/, '')}/api/players`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
