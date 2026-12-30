@@ -23,7 +23,7 @@ export const DEFAULT_ADMIN_CONFIG = {
   bossPack: 'raid-1',
   announcement: '',
   announcementId: 0,
-  apiEndpoint: '',        // Optional Cloudflare Worker URL (e.g. https://tu-tien-admin.yourname.workers.dev)
+  apiEndpoint: (typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) ? location.origin : '',
   updatedAt: 0,
 };
 

@@ -20,6 +20,11 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
 
+    // Friendly `/admin` shortcut -> `/admin.html`
+    if (url.pathname === '/admin' || url.pathname === '/admin/') {
+      return Response.redirect(new URL('/admin.html', url.origin).toString(), 302);
+    }
+
     if (url.pathname === '/api/config') {
       if (req.method === 'POST') {
         memConfig = await req.json();
@@ -29,12 +34,15 @@ export default {
       if (env.TU_TIEN_KV) {
         const stored = await env.TU_TIEN_KV.get('config', 'json');
         if (stored) memConfig = stored;
+        const storedCmd = await env.TU_TIEN_KV.get('cmd', 'json');
+        if (storedCmd) memCmd = storedCmd;
       }
       return json({ config: memConfig, cmd: memCmd });
     }
 
     if (url.pathname === '/api/cmd' && req.method === 'POST') {
       memCmd = await req.json();
+      if (env.TU_TIEN_KV) await env.TU_TIEN_KV.put('cmd', JSON.stringify(memCmd));
       return json({ ok: true, cmd: memCmd });
     }
 

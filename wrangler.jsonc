@@ -6,6 +6,12 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  }
+    "run_worker_first": ["/api/*", "/admin"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "TU_TIEN_KV",
+      "id": "d24c2b191d514557aa92d9d1f1235155"
+    }
+  ]
 }
