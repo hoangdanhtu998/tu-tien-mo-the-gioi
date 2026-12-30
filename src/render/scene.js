@@ -16,7 +16,7 @@ import { makeSquareLights } from '../world/square-lights.js';
 import { makeRain, rainAt } from '../world/rain.js';
 import { makeTerraces, makePatches } from '../world/terraces.js';
 import { PLACES } from '../world/place-list.js';
-import { getSites, heightAt, siteMask, riverX, setTerrainTier } from '../world/terrain-height.js';
+import { getSites, heightAt, siteMask, riverX, riverDist, setTerrainTier } from '../world/terrain-height.js';
 import { makeWalk } from '../world/walk.js';
 import { makeRocks, placeRocks, makeGrass, makeMist } from '../world/details.js';
 import { makeXianxiaVista } from '../world/xianxia-sky-vista.js';
@@ -97,6 +97,8 @@ export function createScene(canvas, tier = 'medium', placeId = null, walking = f
   scene.add(makeSky(), ground, water.mesh, forest.group, village.mesh, lanterns, terraces, patches, rocks.group, grass.mesh, mist, vista.root, epicLandmarks.root, scenery.root);
   const rain=makeRain(isLite ? 'low' : tier);
   scene.add(rain);
+  // Static scenery never moves: bake its matrices once so the CPU stops recomputing them every frame.
+  for (const root of [ground, village.mesh, terraces, patches]) { root.updateMatrixWorld(true); root.traverse((o) => { o.matrixAutoUpdate = false; }); }
   spanCull(village.mesh); spanCull(terraces); scene.onBeforeRender = (r, s, cam) => ground.userData.cull(cam);
 
   const scaling=resolution(renderer,q.dpr,walking && !/[?&](?:hold|who|t|probe)(?:[=&]|$)/.test(location.search));
@@ -150,7 +152,9 @@ export function createScene(canvas, tier = 'medium', placeId = null, walking = f
     renderer.info.reset();
     // The shadow map is drawn once, by the first pass of the frame.
     renderer.shadowMap.autoUpdate = q.shadow > 0;
-    if (q.reflect) { ground.userData.setCoarse(true); who?.light?.(true); water.reflect(renderer, scene, camera, [grass.mesh, mist, rocks.group, terraces, patches, ...forest.near]); ground.userData.setCoarse(false); who?.light?.(false); renderer.shadowMap.autoUpdate = false; }
+    // Water mirror pass is a second full world render: skip it while the river is far away (and below flight height).
+    const nearRiver = camera.position.y > 60 || Math.abs(riverDist(camera.position.x, camera.position.z)) < 320;
+    if (q.reflect && nearRiver) { ground.userData.setCoarse(true); who?.light?.(true); water.reflect(renderer, scene, camera, [grass.mesh, mist, rocks.group, terraces, patches, ...forest.near]); ground.userData.setCoarse(false); who?.light?.(false); renderer.shadowMap.autoUpdate = false; }
     rain.visible=U.uRain.value>.001;
     if (effects) effects.render(scene, camera);
     else renderer.render(scene, camera);

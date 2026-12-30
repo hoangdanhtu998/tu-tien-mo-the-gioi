@@ -122,6 +122,9 @@ export function makeSpellPass(renderer, { mobile, reduced, bloom, low=false }) {
   const depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   const base = new T.WebGLRenderTarget(1, 1, { type, samples, depthTexture });
   const fx = new T.WebGLRenderTarget(1, 1, { type, samples });
+  // Idle frames (no spell on screen) sample this 1x1 transparent target instead of clearing a full-screen HDR buffer.
+  const blank = new T.WebGLRenderTarget(1, 1, { type: T.UnsignedByteType, depthBuffer: false });
+  let blankReady = false;
   const h = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false }), v = h.clone();
   const cover = Array.from({length:3},()=>new T.Vector4(0,0,0,0));
   scene.userData.small=mobile||low;
@@ -197,7 +200,7 @@ export function makeSpellPass(renderer, { mobile, reduced, bloom, low=false }) {
       if (!hasFx && !cinemaOn) { renderer.render(world, camera); return; }
       renderer.getDrawingBufferSize(size);
       const w = size.x, ht = size.y, down = mobile||low ? 3 : 2;
-      base.setSize(w,ht); fx.setSize(w,ht);
+      base.setSize(w,ht); if (hasFx) fx.setSize(w,ht);
       shared.uInv.value.set(1/w,1/ht);
       shared.uNF.value.set(camera.near,camera.far);
       if (hasFx) protectTargets(camera);
@@ -218,8 +221,11 @@ export function makeSpellPass(renderer, { mobile, reduced, bloom, low=false }) {
       renderer.render(world,camera);
       const before = renderer.info.render.calls;
       renderer.setClearColor(0,0);
-      renderer.setRenderTarget(fx);
-      if (hasFx) renderer.render(scene,camera); else renderer.clear(true, true, false);
+      if (hasFx) { renderer.setRenderTarget(fx); renderer.render(scene,camera); u.magic.value = fx.texture; }
+      else {
+        if (!blankReady) { renderer.setRenderTarget(blank); renderer.clear(true, false, false); blankReady = true; }
+        u.magic.value = blank.texture;
+      }
       renderer.setClearColor(previous,alpha);
       status.depth = true;
 
@@ -277,7 +283,7 @@ export function makeSpellPass(renderer, { mobile, reduced, bloom, low=false }) {
     dispose() {
       for (const template of templates) template.dispose();
       templates.length = 0;
-      base.dispose(); fx.dispose(); h.dispose(); v.dispose();
+      base.dispose(); fx.dispose(); blank.dispose(); h.dispose(); v.dispose();
       quad.geometry.dispose(); blur.dispose(); mix.dispose();
     },
   };
