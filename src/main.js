@@ -349,10 +349,10 @@ if (!walking) {                                              // scenery only: th
       mobile: navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
         (navigator.maxTouchPoints > 0 && Math.min(innerWidth,innerHeight) <= 540),
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-      low:tier==='low',
+      low: tier === 'low' || tier === 'potato',
       bloom: params.get('bloom') !== '0',
     });
-    const spectacle = makeSpectacle(tier === 'low');
+    const spectacle = makeSpectacle(tier === 'low' || tier === 'potato');
     pass.scene.add(spectacle.group);
     let feet = { x: 0, y: 0, z: 0 };
     function fxFor(id, move) {

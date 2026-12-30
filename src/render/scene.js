@@ -41,6 +41,35 @@ export function createScene(canvas, tier = 'medium', placeId = null, walking = f
   renderer.shadowMap.enabled = q.shadow > 0;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.5, q.far || 14000);
 
+  // Procedural HDR Sky-Mountain IBL Environment Map (PMREM) — gives ALL Blender PBR .glb models
+  // (Dragons, Bronze Ding, Bell Shrine, Damascus Swords, Armillary, Lions) true Unreal-Engine sky/sun reflections!
+  if (!q.noGpu) {
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 24, 16),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+          fragmentShader: `varying vec3 vP; void main(){
+            float h = vP.y;
+            vec3 sky = mix(vec3(0.72,0.78,0.82), vec3(0.24,0.42,0.68), smoothstep(0.0,0.65,max(h,0.0)));
+            vec3 gnd = mix(vec3(0.16,0.18,0.14), vec3(0.30,0.28,0.22), smoothstep(-0.6,0.0,h));
+            vec3 col = h >= 0.0 ? sky : gnd;
+            float sun = pow(max(0.0, dot(vP, normalize(vec3(0.55, 0.48, -0.68)))), 28.0);
+            col += vec3(3.4, 2.7, 1.8) * sun;
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+        })
+      );
+      envScene.add(skyDome);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      scene.environmentIntensity = 0.78;
+      skyDome.geometry.dispose(); skyDome.material.dispose(); pmrem.dispose();
+    } catch { /* fallback cleanly if PMREM unsupported */ }
+  }
+
   const tex = makeNoise(q.noiseSize || 512); U.tNoise.value = tex.tNoise; U.tBump.value = tex.tBump; U.tLeaf.value = makeLeaves(q.leafSize || 512);
   const maps = makeMaps(q.maps); shadeHouses(maps);
   Object.assign(U.tNormal, { value: maps.normal }); U.tHeight.value = maps.height; U.tHor0.value = maps.hor0; U.tHor1.value = maps.hor1; U.tLocal.value = maps.local;
