@@ -680,10 +680,10 @@ export function makeMountSystem(scene) {
     getLift: () => curMeta.lift,
     getSpeedMult: () => curMeta.speedMult,
     getCamReach: () => curMeta.camReach || 5.4,
-    update(t, px, py, pz, face) {
+    update(t, px, py, pz, face, pitch = 0, turnRate = 0) {
       if (curMount) {
         mountAnchor.position.set(px, py + curMeta.lift, pz);
-        mountAnchor.rotation.y = face;
+        mountAnchor.rotation.set(-pitch, face, Math.max(-0.35, Math.min(0.35, -turnRate * 0.14)), 'YXZ');
         curMount.update(t);
       }
       if (curComp) {

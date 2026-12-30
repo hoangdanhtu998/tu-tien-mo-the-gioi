@@ -7,8 +7,18 @@ import { clamp, mix } from '../world/noise.js';
 const DT = GAIT.tick, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function makeMover(walk, routes, start) {
-  const s = { x: start.x, z: start.z, y: walk.feetAt(start.x, start.z), face: start.face, v: 0, phase: 0, turnRate: 0, seat: null, sit: 0, t: 0 };
+  const s = { x: start.x, z: start.z, y: walk.feetAt(start.x, start.z), face: start.face, v: 0, phase: 0, turnRate: 0, seat: null, sit: 0, t: 0, flyAlt: 0, flyPitch: 0 };
   let old = { ...s }, path = null, leg = 0, end = null, faceTo = null, rising = false, watch = null, tries = 0, waiting = null;
+  const flight = { active: false, speedMult: 1.0, climb: 0, alt: 0 };
+
+  function setFlight({ active, speedMult = 1.0, climb } = {}) {
+    if (active !== undefined) {
+      flight.active = !!active;
+      if (!flight.active) { flight.alt = 0; flight.climb = 0; }
+    }
+    if (speedMult !== undefined) flight.speedMult = speedMult;
+    if (climb !== undefined) flight.climb = climb;
+  }
 
   function go(to) {                                  // to = { x, z, face }
     if (s.seat) { rising = true; waiting = to; return true; }
@@ -43,17 +53,38 @@ export function makeMover(walk, routes, start) {
     } else if (faceTo !== null) { dir = faceTo; if (Math.abs(wrap(dir - s.face)) < 0.01) faceTo = null; }
 
     const diff = wrap(dir - s.face), turn = clamp(diff, -GAIT.turn * DT * (speed ? 1 : 0.45), GAIT.turn * DT * (speed ? 1 : 0.45)); s.face = wrap(s.face + turn); s.turnRate += (turn / DT - s.turnRate) * 0.15;
-    const aim = speed * Math.max(0.1, Math.cos(Math.min(Math.abs(diff), 1.5))); s.v += clamp(aim - s.v, -GAIT.slowDown * DT, GAIT.speedUp * DT); if (!speed && s.v < 0.02) s.v = 0;
-    if (s.v > 0) {
-      const h = walk.groundAt(s.x, s.z); let moved = 0;
-      for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.45, -1.45]) { const m = s.v * DT * Math.cos(a), x = s.x + Math.sin(s.face + a) * m, z = s.z + Math.cos(s.face + a) * m; if (free(x, z, h)) { s.x = x; s.z = z; moved = m; break; } }
-      s.v = Math.min(s.v, moved / DT + GAIT.speedUp * DT); s.phase += moved / strideOf(s.v);
+    const mult = flight.active ? flight.speedMult : 1.0;
+    const aim = speed * mult * Math.max(0.1, Math.cos(Math.min(Math.abs(diff), 1.5)));
+    s.v += clamp(aim - s.v, -GAIT.slowDown * mult * DT, GAIT.speedUp * mult * DT); if (!speed && s.v < 0.02) s.v = 0;
+
+    if (flight.active) {
+      // Free 3D Xianxia Flight: soar freely over rivers, cliffs, rooftops & mountain peaks!
+      flight.alt = clamp(flight.alt + flight.climb * 18.0 * DT, 0, 120);
+      if (s.v > 0) {
+        const m = s.v * DT;
+        s.x = clamp(s.x + Math.sin(s.face) * m, -1120, 1120);
+        s.z = clamp(s.z + Math.cos(s.face) * m, -1120, 1120);
+        s.phase += m / strideOf(Math.max(1, s.v / mult));
+      }
+      const floorY = Math.max(walk.groundAt(s.x, s.z), 0.25);
+      const targetY = floorY + flight.alt;
+      s.y += (targetY - s.y) * (1 - Math.exp(-DT / 0.12));
+      s.flyAlt = Math.max(0, s.y - floorY);
+      s.flyPitch += (flight.climb * 0.24 - s.flyPitch) * (1 - Math.exp(-DT / 0.14));
+    } else {
+      if (s.v > 0) {
+        const h = walk.groundAt(s.x, s.z); let moved = 0;
+        for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.45, -1.45]) { const m = s.v * DT * Math.cos(a), x = s.x + Math.sin(s.face + a) * m, z = s.z + Math.cos(s.face + a) * m; if (free(x, z, h)) { s.x = x; s.z = z; moved = m; break; } }
+        s.v = Math.min(s.v, moved / DT + GAIT.speedUp * DT); s.phase += moved / strideOf(s.v);
+      }
+      s.y += (walk.feetAt(s.x, s.z) - s.y) * (1 - Math.exp(-DT / 0.085));
+      s.flyAlt = 0;
+      s.flyPitch *= 0.85;
     }
-    s.y += (walk.feetAt(s.x, s.z) - s.y) * (1 - Math.exp(-DT / 0.085));
   }
   /** State between the last two ticks. */
   function between(k) {
-    const o = {}; for (const n of ['x', 'y', 'z', 'v', 'phase', 'turnRate', 'sit', 't']) o[n] = mix(old[n], s[n], k); o.face = old.face + wrap(s.face - old.face) * k; o.seat = s.seat; return o;
+    const o = {}; for (const n of ['x', 'y', 'z', 'v', 'phase', 'turnRate', 'sit', 't', 'flyAlt', 'flyPitch']) o[n] = mix(old[n], s[n], k); o.face = old.face + wrap(s.face - old.face) * k; o.seat = s.seat; return o;
   }
-  return { state: s, tick, between, go, stop, sitOn, stand, get travelling() { return !!path || !!waiting; }, get path() { return path; } };
+  return { state: s, tick, between, go, stop, sitOn, stand, setFlight, get travelling() { return !!path || !!waiting; }, get path() { return path; } };
 }

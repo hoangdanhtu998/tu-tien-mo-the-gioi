@@ -108,14 +108,48 @@ if (!walking) {                                              // scenery only: th
     weaponFx.setStance(kept(localStorage, 'weaponStance') || 'hand');
     world.scene.add(weaponFx.root);
 
-    // Pháp Bảo, Thú Cưỡi (Blender-Sculpted Dragon & Phoenix) & Linh Thú Đồng Hành
+    // Pháp Bảo, Thú Cưỡi (Blender-Sculpted Dragon & Phoenix) & Linh Thú Đồng Hành + Free 3D Flight (Space/C)!
     const mountSys = makeMountSystem(world.scene);
+    const flightDock = document.createElement('div');
+    flightDock.style.cssText = 'position:fixed;right:14px;bottom:max(106px,calc(env(safe-area-inset-bottom) + 92px));z-index:16;display:none;flex-direction:column;align-items:flex-end;gap:6px';
+    flightDock.innerHTML = `
+      <div id="fly-alt" style="background:rgba(13,18,27,.82);border:1px solid rgba(226,201,143,.45);border-radius:99px;padding:3px 11px;color:#ffe49c;font:600 11.5px system-ui,sans-serif;backdrop-filter:blur(6px)">☁ Độ cao: 0m</div>
+      <div style="display:flex;gap:6px">
+        <button id="fly-up" type="button" class="rpg-btn" style="padding:7px 11px">⬆ Bay lên (Space)</button>
+        <button id="fly-dn" type="button" class="rpg-btn" style="padding:7px 11px">⬇ Hạ xuống (C)</button>
+      </div>`;
+    document.body.append(flightDock);
+    const flyAltEl = flightDock.querySelector('#fly-alt');
+    const flyKeys = { up: false, dn: false };
+    const syncClimb = () => me.mover.setFlight({ climb: (flyKeys.up ? 1 : 0) - (flyKeys.dn ? 1 : 0) });
+    for (const [sel, k] of [['#fly-up', 'up'], ['#fly-dn', 'dn']]) {
+      const b = flightDock.querySelector(sel);
+      b.onpointerdown = () => { flyKeys[k] = true; syncClimb(); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => { flyKeys[k] = false; syncClimb(); };
+    }
+    addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (mountSys.getMountId() === 'none') return;
+      if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); flyKeys.up = true; syncClimb(); }
+      if (e.code === 'KeyC' || e.code === 'ControlLeft') { flyKeys.dn = true; syncClimb(); }
+    });
+    addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'KeyE') { flyKeys.up = false; syncClimb(); }
+      if (e.code === 'KeyC' || e.code === 'ControlLeft') { flyKeys.dn = false; syncClimb(); }
+    });
+
+    const syncFlightState = (m) => {
+      const flying = m.id !== 'none';
+      me.mover.setFlight({ active: flying, speedMult: m.speedMult || 1.0 });
+      flightDock.style.display = flying ? 'flex' : 'none';
+    };
     const applyMount = (id) => {
       const m = mountSys.setMount(id);
       keep(localStorage, 'mountId', m.id);
       me.setMountLift(m.lift);
       me.follow.state.reach = m.camReach || 5.4;
-      if (m.id !== 'none') hud.say(`🐉 Triệu hồi ${m.name} (Tốc độ ×${m.speedMult.toFixed(1)})`, now);
+      syncFlightState(m);
+      if (m.id !== 'none') hud.say(`🐉 Triệu hồi ${m.name} · Giữ Space bay lên / C hạ xuống!`, now);
       else hud.say('✦ Thu hồi Pháp Bảo / Thú Cưỡi', now);
     };
     const applyCompanion = (id) => {
@@ -124,9 +158,10 @@ if (!walking) {                                              // scenery only: th
       if (c.id !== 'none') hud.say(`🦊 Linh Thú đồng hành: ${c.name}`, now);
       else hud.say('✦ Thu hồi Linh Thú', now);
     };
-    mountSys.setMount(kept(localStorage, 'mountId') || 'none');
-    me.setMountLift(mountSys.getLift());
-    if (mountSys.getLift() > 0) me.follow.state.reach = mountSys.getCamReach();
+    const initM = mountSys.setMount(kept(localStorage, 'mountId') || 'none');
+    me.setMountLift(initM.lift);
+    syncFlightState(initM);
+    if (initM.lift > 0) me.follow.state.reach = initM.camReach;
     mountSys.setCompanion(kept(localStorage, 'companionId') || 'none');
 
     // Sleek Pháp Bảo · Thú Cưỡi · Linh Thú Selector Button & Modal (Hotkey: V)
@@ -333,7 +368,8 @@ if (!walking) {                                              // scenery only: th
       me.body.uniforms.uDrench.value.z = t;
       trungKy.update(t, me.mover.state.v > 0.25);
       weaponFx.update(t);
-      mountSys.update(t, at.x, me.mover.state.y, at.z, me.mover.state.face);
+      mountSys.update(t, at.x, me.mover.state.y, at.z, me.mover.state.face, me.mover.state.flyPitch, me.mover.state.turnRate);
+      if (mountSys.getMountId() !== 'none') flyAltEl.textContent = `☁ Độ cao: ${Math.round(me.mover.state.flyAlt + mountSys.getLift())}m`;
       spectacle.update(t, me.body.world, effects.length > 0);
       rpg?.update(t, at.x, at.y, at.z, me.mover.state.face);
       updateWorldMotes(t, at.x, at.y, at.z);
