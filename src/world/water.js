@@ -109,14 +109,18 @@ export function makeWater(scale) {
       vec3 trans=exp(-vec3(.58,.26,.19)*path);
       vec3 body=(bed*trans+deep*(1.-trans))*light;
       vec3 col = mix(body, refl, fr)*(1.-.24*contact);
-      // sun glitter
-      vec3 hv = normalize(uSun-vd); float sp = pow(max(dot(n,hv),0.0), 360.0);
-      col += uSunCol*sp*11.5*hs*smoothstep(0.0,0.05,uSun.y);
-      // thin foam where water meets stone
-      float f = smoothstep(0.62,0.80,texture2D(tNoise,p*0.21+vec2(0.0,-run*0.16)).g)*(1.0-smoothstep(0.04,0.42,depth));
-      col = mix(col, light*0.75, f*0.35);
+      // sun glitter + soft jade-gold silk shimmer across ripples
+      vec3 hv = normalize(uSun-vd); float sp = pow(max(dot(n,hv),0.0), 320.0);
+      float silkGlint = pow(max(dot(n,hv),0.0), 36.0) * 0.22;
+      col += uSunCol*(sp*12.5 + silkGlint)*hs*smoothstep(0.0,0.05,uSun.y);
+      // natural animated shoreline foam & lapping water-edge ripple where water meets bank
+      float shoreRip = sin(depth * 24.0 - run * 3.2 + texture2D(tNoise, p * 0.18).r * 5.0) * 0.5 + 0.5;
+      float f1 = smoothstep(0.48,0.78,texture2D(tNoise,p*0.24+vec2(0.0,-run*0.18)).g)*(1.0-smoothstep(0.02,0.75,depth));
+      float f2 = smoothstep(0.68,0.92,shoreRip)*(1.0-smoothstep(0.0,0.38,depth));
+      float foamK = clamp(f1*0.48 + f2*0.36, 0.0, 0.65);
+      col = mix(col, mix(light*0.88, vec3(0.92,0.95,0.93), 0.38), foamK);
       col = throughAir(col,vW);
-      float alpha = clamp(smoothstep(0.0,0.10,depth)*(0.55+0.45*smoothstep(0.1,1.0,depth))+fr*0.6*step(0.0,depth),0.0,1.0);
+      float alpha = clamp(smoothstep(0.0,0.14,depth)*(0.58+0.42*smoothstep(0.12,1.0,depth))+fr*0.6*step(0.0,depth)+foamK*0.25,0.0,1.0);
       gl_FragColor = vec4(col,alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

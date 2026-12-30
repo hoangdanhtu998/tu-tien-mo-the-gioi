@@ -707,18 +707,84 @@ export function makeEpicLandmarks(low = false) {
     root.add(g);
   }
 
-  // Place our 3 Far-Horizon Monuments + Waterfalls + Gate Plaque
+  // Place our 3 Far-Horizon Monuments + Waterfalls + Pier Lanterns + Gate Plaque
   const pLanding = pads.landing;
   const pGate = pads.gate;
   if (pLanding) {
+    // Warm glowing Jiangnan Red-Gold Paper Lanterns perched atop Bến đò pier posts!
+    const lanternPaper = makeArchMat('mon-lpaper', '#d84e24', '#ff9b3d', 1.15);
+    // Soft radial-gradient glow sprite (zero hard circle edge!)
+    const gCan = document.createElement('canvas'); gCan.width = gCan.height = 128;
+    const gCtx = gCan.getContext('2d');
+    const grad = gCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(255, 210, 120, 0.72)');
+    grad.addColorStop(0.35, 'rgba(255, 155, 60, 0.26)');
+    grad.addColorStop(1.0, 'rgba(255, 120, 30, 0.0)');
+    gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 128, 128);
+    const haloTex = new THREE.CanvasTexture(gCan);
+    const lanternHaloMat = new THREE.SpriteMaterial({
+      map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const pierLanterns = [];
+    for (const [lx, lz] of [[-16.1, -1.1], [-16.1, 1.1], [-6.5, -1.1], [-6.5, 1.1]]) {
+      const lg = new THREE.Group();
+      lg.position.set(pLanding.x + lx, 1.72, pLanding.z + lz);
+      // Curved bronze bracket arm & carved top/bottom caps
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.56, 6), bronzeMat);
+      pole.position.y = 0.26;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lanternPaper);
+      body.scale.set(1.0, 1.32, 1.0);
+      body.position.y = 0.60;
+      const capTop = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.13, 8), bronzeMat);
+      capTop.position.y = 0.84;
+      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.07, 0.05, 8), bronzeMat);
+      capBot.position.y = 0.37;
+      const halo = new THREE.Sprite(lanternHaloMat);
+      halo.scale.set(1.45, 1.45, 1.0);
+      halo.position.y = 0.60;
+      lg.add(pole, body, capTop, capBot, halo);
+      root.add(lg);
+      pierLanterns.push({ g: lg, phase: lx * 0.4 + lz });
+    }
+    anims.push((t) => {
+      for (const pl of pierLanterns) {
+        pl.g.rotation.z = Math.sin(t * 1.6 + pl.phase) * 0.045;
+      }
+    });
+
     addCliffWaterfall(pLanding.x - 138, pLanding.z - 26, 12, 54, Math.PI * 0.46);
     addCliffWaterfall(pLanding.x - 144, pLanding.z - 46, 8.5, 44, Math.PI * 0.42);
-    // 1. Colossal 95m Ancient God-Sword planted into the high western peak overlooking the river & waterfalls!
-    const swX = pLanding.x - 310, swZ = pLanding.z - 95;
-    buildGiantMountainSword(swX, swZ, 1.25, 0.22, 0.65);
-    // 2. Colossal 9-Story Mountain Pagoda crowning the northern waterfall ridge!
+    // 1. Colossal 95m Ancient God-Sword planted in the unobstructed western skyline saddle + rotating Golden Sword-Aura Halos!
+    const swX = pLanding.x - 295, swZ = pLanding.z - 52;
+    buildGiantMountainSword(swX, swZ, 1.30, 0.20, 0.60);
+    const swordAuraMat = new THREE.MeshBasicMaterial({
+      color: '#ffda78', transparent: true, opacity: 0.36,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const swHalo1 = new THREE.Mesh(new THREE.RingGeometry(15.5, 17.6, 48), swordAuraMat);
+    const swHalo2 = new THREE.Mesh(new THREE.RingGeometry(22.5, 23.6, 48), swordAuraMat);
+    const swY0 = heightAt(swX, swZ) - 10.0;
+    swHalo1.position.set(swX - 16, swY0 + 78, swZ);
+    swHalo2.position.set(swX - 16, swY0 + 78, swZ);
+    swHalo1.rotation.set(Math.PI * 0.44, 0.20, 0);
+    swHalo2.rotation.set(Math.PI * 0.56, -0.22, 0);
+    root.add(swHalo1, swHalo2);
+    anims.push((t) => {
+      swHalo1.rotation.z = t * 0.22;
+      swHalo2.rotation.z = -t * 0.16;
+    });
+
+    // 2. Colossal 9-Story Mountain Pagoda crowning the northern waterfall ridge + swirling Cloud-Sea Mist Collar!
     const pgX = pLanding.x - 245, pgZ = pLanding.z + 115;
     buildMountainPagoda(pgX, pgZ, 9, 1.15);
+    const pgBaseY = heightAt(pgX, pgZ) + 4.0;
+    for (let m = 0; m < (low ? 3 : 5); m++) {
+      const a = (m / 5) * Math.PI * 2;
+      const cloud = new THREE.Mesh(new THREE.PlaneGeometry(42, 18), mistPlumeMat);
+      cloud.position.set(pgX + Math.cos(a) * 16, pgBaseY + (m % 2) * 4.5, pgZ + Math.sin(a) * 16);
+      cloud.rotation.y = a + Math.PI * 0.5;
+      root.add(cloud);
+    }
   }
   if (pGate) {
     addCliffWaterfall(pGate.x - 46, pGate.z - 72, 11, 52, 0.26);

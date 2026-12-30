@@ -4,17 +4,17 @@ import { MOODS } from '../player/face.js';
 const PLAIN = { square: 'Sân làng', tea: 'Quán trà', landing: 'Bến đò', herbs: 'Vườn linh dược', array: 'Trận tụ linh', cave: 'Động phủ', pavilion: 'Đình ngắm cảnh', gate: 'Cổng sơn môn' };
 export const nameOf = (p) => (p.name === '[TEXT]' ? PLAIN[p.id] : p.name);
 const CSS = `
-.hud,.hud *{box-sizing:border-box;font:15px/1.35 system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
-.hud button{color:#f1ece0;background:rgba(18,22,22,.56);border:1px solid rgba(241,236,224,.22);border-radius:3px;min-height:44px;padding:0 16px;cursor:pointer;touch-action:manipulation}
-.hud button:hover{background:rgba(18,22,22,.78)}.hud button:focus-visible{outline:2px solid #e2c98f;outline-offset:2px}
-.hud .top{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.hud .list{display:none;flex-direction:column;background:rgba(18,22,22,.82);border:1px solid rgba(241,236,224,.22);border-radius:3px;min-width:210px;max-width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 92px);overflow:auto}
-.hud .list.open{display:flex}.hud .list button{background:none;border:0;border-radius:0;text-align:left}.hud .list button:hover,.hud .list button.on{background:rgba(226,201,143,.18)}
-.hud .set{border-top:1px solid rgba(241,236,224,.22);padding:10px 16px 12px;color:#cfc9ba;display:flex;flex-direction:column;gap:8px}.hud .set div{display:flex;gap:6px}.hud .set .many{flex-wrap:wrap}.hud .set button{border:1px solid rgba(241,236,224,.22);padding:0 12px;text-align:center;flex:1}
+.hud,.hud *{box-sizing:border-box;font:14px/1.35 system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+.hud button{color:#f5ebd4;background:rgba(13,18,27,.82);border:1px solid rgba(226,201,143,.42);border-radius:7px;min-height:40px;padding:0 15px;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.35);transition:background .15s,border-color .15s,transform .1s}
+.hud button:hover{background:rgba(28,36,52,.92);border-color:#f4d68c;box-shadow:0 4px 18px rgba(226,201,143,.22)}.hud button:active{transform:translateY(1px)}.hud button:focus-visible{outline:2px solid #e2c98f;outline-offset:2px}
+.hud .top{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:7px;align-items:flex-start}
+.hud .list{display:none;flex-direction:column;background:rgba(13,18,27,.92);border:1px solid rgba(226,201,143,.42);border-radius:8px;min-width:215px;max-width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 92px);overflow:auto;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.hud .list.open{display:flex}.hud .list button{background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;text-align:left}.hud .list button:hover,.hud .list button.on{background:rgba(226,201,143,.18);color:#ffe49c}
+.hud .set{border-top:1px solid rgba(226,201,143,.22);padding:10px 14px 12px;color:#cfc9ba;display:flex;flex-direction:column;gap:8px}.hud .set div{display:flex;gap:6px}.hud .set .many{flex-wrap:wrap}.hud .set button{border:1px solid rgba(226,201,143,.28);border-radius:5px;padding:0 10px;text-align:center;flex:1}
 .hud .act{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none}
-.hud .say{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);color:#f1ece0;text-shadow:0 1px 3px #000;pointer-events:none;text-align:center}
-.hud .fps{position:fixed;right:12px;top:12px;color:#f1ece0;background:rgba(18,22,22,.7);padding:5px 9px;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
-.stick{display:none;position:fixed;width:104px;height:104px;border-radius:50%;border:1px solid rgba(241,236,224,.45);background:rgba(18,22,22,.22);pointer-events:none}.stick i{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:rgba(241,236,224,.5)}`;
+.hud .say{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);color:#f6ecd4;text-shadow:0 2px 6px rgba(0,0,0,.85);pointer-events:none;text-align:center;font-weight:600}
+.hud .fps{position:fixed;right:12px;top:12px;color:#f1ece0;background:rgba(13,18,27,.8);border:1px solid rgba(226,201,143,.3);border-radius:6px;padding:5px 9px;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
+.stick{display:none;position:fixed;width:104px;height:104px;border-radius:50%;border:1px solid rgba(226,201,143,.45);background:rgba(13,18,27,.26);pointer-events:none}.stick i{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:rgba(244,214,140,.5)}`;
 
 export function makeHud({ travel, act, tier, setTier, fpsOn, mood, talk, workshop, sects: toSects }) {
   const root = document.createElement('div'); root.className = 'hud'; const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.append(root);

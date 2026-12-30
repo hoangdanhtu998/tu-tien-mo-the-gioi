@@ -101,6 +101,22 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
   const stoneMat = new THREE.MeshStandardMaterial({ color: '#78e8d2', metalness: 0.42, roughness: 0.24, bumpMap: crysBump, bumpScale: 0.018, emissive: '#229a80', emissiveIntensity: 0.72 });
   const herbMat  = new THREE.MeshStandardMaterial({ color: '#f2ca68', metalness: 0.38, roughness: 0.26, bumpMap: crysBump, bumpScale: 0.018, emissive: '#b87e1c', emissiveIntensity: 0.76 });
   const ringMat  = new THREE.MeshBasicMaterial({ color: '#ffe8a2', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const makeBeamMat = (hex) => new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: new THREE.Color(hex) } },
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform vec3 uCol;
+      varying vec2 vUv;
+      void main() {
+        float fadeY = smoothstep(0.0, 0.18, vUv.y) * pow(1.0 - vUv.y, 2.2);
+        float a = fadeY * 0.34;
+        if (a < 0.005) discard;
+        gl_FragColor = vec4(uCol, a);
+      }`,
+  });
+  const beamHerbMat  = makeBeamMat('#ffdc7a');
+  const beamStoneMat = makeBeamMat('#72f2dc');
 
   const SPOTS = [
     ['square', -3.5, 5.5, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
@@ -131,7 +147,9 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
     crystal.scale.set(0.82, 1.38, 0.82);
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 6, 20), ringMat);
     halo.rotation.x = Math.PI / 2;
-    g.add(crystal, halo);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.26, 3.2, 8, 1, true), kind === 'herb' ? beamHerbMat : beamStoneMat);
+    beam.position.y = 1.1;
+    g.add(crystal, halo, beam);
     const wx = pad.x + ox, wy = pad.y + 1.0, wz = pad.z + oz;
     g.position.set(wx, wy, wz);
     orbGroup.add(g);

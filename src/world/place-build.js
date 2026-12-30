@@ -77,9 +77,9 @@ export function buildPlaces({ frame, face, box, roof, M }, solids) {
     },
     landing(T, S) {
       const y = 0.95, x0 = -16.4, x1 = 7;
-      for (let x = x0; x < x1; x += 0.36) { const j = (R() - 0.5) * 0.10; box(T, x, x + 0.33, y - 0.07, y + (R() - 0.5) * 0.02, -1.15 + j, 1.15 + j, M.wood, 0.75 + 0.25 * R()); }
-      for (const z of [-0.95, 0.95]) box(T, x0, x1, y - 0.24, y - 0.07, z - 0.08, z + 0.08, M.wood, 0.5);
-      for (let x = x0 + 0.3; x < 4; x += 3.2) for (const z of [-1.1, 1.1]) { box(T, x - 0.1, x + 0.1, -3.4, y + (x < x0 + 1 || R() < 0.35 ? 0.75 : 0.05), z - 0.1, z + 0.1, M.wood, 0.55); }
+      for (let x = x0; x < x1; x += 0.36) { const j = (R() - 0.5) * 0.10; box(T, x, x + 0.33, y - 0.07, y + (R() - 0.5) * 0.02, -1.15 + j, 1.15 + j, M.wood, 0.88 + 0.12 * R()); }
+      for (const z of [-0.95, 0.95]) box(T, x0, x1, y - 0.24, y - 0.07, z - 0.08, z + 0.08, M.wood, 0.78);
+      for (let x = x0 + 0.3; x < 4; x += 3.2) for (const z of [-1.1, 1.1]) { box(T, x - 0.1, x + 0.1, -3.4, y + (x < x0 + 1 || R() < 0.35 ? 0.75 : 0.05), z - 0.1, z + 0.1, M.wood, 0.86); }
       S.floor(x0, x1, -1.12, 1.12, y); S.wall(x0 - 0.3, x0 + 0.05, -1.15, 1.15);
       lantern(solidsFrameShift(T, 0, heightHere(T, 5.6, 2.4), 0), S, 5.6, 2.4);
       // two flat boats, one tied on each side
