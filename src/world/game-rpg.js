@@ -9,6 +9,7 @@ import { STAGES, getStage, formatTuVi, computeBackgroundMeditation, BASE_MEDITAT
 import { makeSanctuary, SPIRIT_PLANTS, SPIRIT_CREATURES } from './sanctuary.js';
 import { makeRetreats, BUILDINGS } from './retreats.js';
 import { makeDaoMarket, MARKET_PILLS, MARKET_TREASURES, MARKET_WEAPONS } from './dao-market.js';
+import { makeTribulation } from './tribulation.js';
 import { SECTS } from '../data/sects.js';
 import { PEOPLE } from '../player/person.js';
 
@@ -283,6 +284,7 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
       <button class="rpg-btn" id="rpg-estate" type="button">🏡 Tiên Phủ (M)</button>
       <button class="rpg-btn" id="rpg-sky" type="button">☀ Trời Quang</button>
       <button class="rpg-btn" id="rpg-qpill" type="button" hidden>💊 Uống (Q)</button>
+      <button class="rpg-btn break" id="rpg-trib" type="button">⚡ Độ Kiếp</button>
       <button class="rpg-btn break" id="rpg-join" type="button" hidden>✦ Nhập Môn</button>
       <button class="rpg-btn break" id="rpg-break" type="button" hidden>⚡ Đột Phá</button>
     </div>`;
@@ -868,6 +870,70 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
     renderUI(); renderModal();
   };
 
+  // Signature 3D Heavenly Tribulation (`⚡ Độ Kiếp Lôi Đình 3D`)
+  const tribulation = makeTribulation({
+    scene,
+    onToast: showToast,
+    onDamage(pct) {
+      const dmg = Math.max(1, Math.round(st.maxHp * pct));
+      st.hp = Math.max(0, st.hp - dmg);
+      renderUI();
+      return st.hp > 0;
+    },
+    onHeal(mpPct) {
+      st.mp = Math.min(st.maxMp, st.mp + Math.round(st.maxMp * mpPct));
+      renderUI();
+    },
+    onVictory({ isRealBreak, parryCount, totalWaves }) {
+      const sg = getStage(st.stage);
+      if (isRealBreak && !sg.isMortal && st.stage < STAGES.length - 1 && st.tuVi >= sg.tuViNeed && st.stones >= sg.stoneCost) {
+        st.tuVi -= sg.tuViNeed;
+        st.stones -= sg.stoneCost;
+        syncStatsForStage(st.stage + 1);
+        st.hp = st.maxHp; st.mp = st.maxMp;
+        save('rpg_tuVi', Math.floor(st.tuVi)); save('rpg_stones', st.stones);
+        playChime([392.0, 523.25, 659.25, 783.99, 1046.5], 0.12, 1.0);
+        onBreakthroughFx?.();
+        showToast(`⚡ VƯỢT KIẾP THÀNH CÔNG (${parryCount}/${totalWaves} Phản Lôi): THĂNG ${getStage(st.stage).name.toUpperCase()}!`);
+        advanceQuest('break', 1, Math.max(0, st.lastT));
+      } else {
+        const bonusXp = 2200 + parryCount * 1100;
+        const bonusStones = 3 + parryCount;
+        st.tuVi += bonusXp;
+        st.stones += bonusStones;
+        st.hp = st.maxHp; st.mp = st.maxMp;
+        save('rpg_tuVi', Math.floor(st.tuVi)); save('rpg_stones', st.stones);
+        playChime([392.0, 523.25, 659.25, 783.99, 1046.5], 0.11, 0.9);
+        onBreakthroughFx?.();
+        showToast(`⚡ VƯỢT THIÊN KIẾP (${parryCount}/${totalWaves} Phản Lôi): +${bonusXp.toLocaleString('vi-VN')} Tu Vi, +${bonusStones} Linh Thạch!`);
+      }
+      renderUI();
+    },
+    onDefeat({ isRealBreak }) {
+      st.hp = Math.max(1, Math.round(st.maxHp * 0.15));
+      if (isRealBreak) {
+        st.tuVi = Math.floor(st.tuVi * 0.85);
+        save('rpg_tuVi', st.tuVi);
+      }
+      showToast('💥 ĐỘ KIẾP THẤT BẠI — TRỌNG THƯƠNG! Hãy uống Đan Dược (Q) & nâng Hộ Phủ Trận rồi thử lại!');
+      renderUI();
+    },
+  });
+
+  const btnTrib = card.querySelector('#rpg-trib');
+  btnTrib.onclick = () => {
+    const sg = getStage(st.stage);
+    const canRealBreak = !sg.isMortal && st.stage < STAGES.length - 1 && st.tuVi >= sg.tuViNeed && st.stones >= sg.stoneCost;
+    const nextName = st.stage < STAGES.length - 1 ? getStage(st.stage + 1).name : sg.name;
+    const waves = canRealBreak ? Math.min(5, 3 + Math.floor(st.stage / 8)) : 3;
+    tribulation.start({
+      isRealBreak: canRealBreak,
+      targetStageName: nextName,
+      waves,
+      hpShieldMult: retreats.getModifiers().hpShieldMult,
+    });
+  };
+
   btnBreak.onclick = () => {
     const sg = getStage(st.stage);
     if (sg.isMortal || st.stage >= STAGES.length - 1 || st.tuVi < sg.tuViNeed) return;
@@ -875,20 +941,19 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
       showToast(`⚠ Cần ${sg.stoneCost} Linh Thạch để hộ pháp Đột Phá!`);
       return;
     }
-    st.tuVi -= sg.tuViNeed;
-    st.stones -= sg.stoneCost;
-    syncStatsForStage(st.stage + 1);
-    st.hp = st.maxHp; st.mp = st.maxMp;
-    save('rpg_tuVi', Math.floor(st.tuVi)); save('rpg_stones', st.stones);
-    playChime([392.0, 523.25, 659.25, 783.99, 1046.5], 0.11, 0.9);
-    onBreakthroughFx?.();
-    showToast(`⚡ ĐỘT PHÁ THÀNH CÔNG: ${getStage(st.stage).name}!`);
-    advanceQuest('break', 1, Math.max(0, st.lastT));
-    renderUI();
+    const nextName = getStage(st.stage + 1).name;
+    const waves = Math.min(5, 3 + Math.floor(st.stage / 8));
+    tribulation.start({
+      isRealBreak: true,
+      targetStageName: nextName,
+      waves,
+      hpShieldMult: retreats.getModifiers().hpShieldMult,
+    });
   };
 
   addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+    if (e.code === 'KeyG' && tribulation.isActive()) { e.preventDefault(); tribulation.triggerParry(Math.max(0, st.lastT)); return; }
     if (e.code === 'KeyT') toggleMeditate();
     if (e.code === 'KeyB') { modal.hidden = !modal.hidden; renderModal(); }
     if (e.code === 'KeyM') { estateModal.hidden = !estateModal.hidden; renderEstateModal(); }
@@ -905,6 +970,7 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
   return {
     attack:wardens.cast,
     onCast(dmg, t) {
+      tribulation.onPlayerCast(dmg);
       const cost = 6 + (dmg || 1) * 3;
       st.mp = Math.max(0, st.mp - cost);
       st.tuVi += 10 + (dmg || 1) * 3;
@@ -929,6 +995,7 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
       const dt = st.lastT < 0 ? 0 : Math.min(0.2, Math.max(0, t - st.lastT));
       st.lastT = t;
       wardens.update(t,px,py,pz);
+      tribulation.update(t, dt, px, py, pz);
 
       // Auto-trigger Landmark Arrival Banner when walking into a new zone
       for (const [id, p] of Object.entries(pads)) {
