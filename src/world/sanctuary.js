@@ -428,8 +428,11 @@ export function makeSanctuary({ scene, pads, onToast }) {
     return true;
   }
 
-  function update(t, dt, growSpeedMult = 1.0) {
-    if (waterRing) {
+  function update(t, dt, growSpeedMult = 1.0, px = 0, pz = 0, lite = false) {
+    // Distance-cull 3D Linh Viên meshes when far away on weak PCs (0 draw calls outside Vườn linh dược!)
+    const nearGarden = !lite || !pads?.herbs || ((px - pads.herbs.x) ** 2 + (pz - pads.herbs.z) ** 2) < 75 * 75;
+    grp.visible = nearGarden;
+    if (nearGarden && waterRing) {
       const cyc = (t * 0.42) % 1;
       waterRing.scale.setScalar(0.55 + cyc * 1.45);
       waterRing.material.opacity = (1 - cyc) * 0.30;

@@ -238,7 +238,6 @@ if (!walking) {                                              // scenery only: th
       if (e.code === 'KeyV') { mountModal.hidden = !mountModal.hidden; if (!mountModal.hidden) renderMountModal(); }
       if (e.code === 'Escape' && !mountModal.hidden) mountModal.hidden = true;
     });
-    new MutationObserver(() => { mountBtn.hidden = travelList.classList.contains('open'); }).observe(travelList, { attributes: true, attributeFilter: ['class'] });
     me.body.setOutfitDye(kept(localStorage, 'outfitDye') || 'original');
     const applyWorldRealm = (lvl) => {
       realmLevel = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, lvl | 0));
@@ -251,7 +250,7 @@ if (!walking) {                                              // scenery only: th
     let skyTimeOffset = 60;
     // Real Playable Xianxia RPG Gameplay Loop (HP/Linh Lực/Tu Vi, Collectibles, Meditation, Quests, Alchemy, Mini-Map, 3D Breakthrough!)
     rpg = makeGameRpg({
-      scene: world.scene, walk: world.walk, low: tier==='low',
+      scene: world.scene, walk: world.walk, low: tier === 'low' || tier === 'potato',
       personId: person,
       sectId: sect,
       getRealm: () => realmLevel,
@@ -290,56 +289,59 @@ if (!walking) {                                              // scenery only: th
     });
 
     // Luminous 4-Point Twinkling Spirit Fireflies & Golden Blossom Sparkles in Open World (deterministic time t)
-    const MOTE_N = tier === 'low' ? 48 : 112;
-    const motePos = new Float32Array(MOTE_N * 3);
-    const moteSeed = new Float32Array(MOTE_N * 3);
-    for (let i = 0; i < MOTE_N; i++) {
-      moteSeed[i * 3]     = (i * 1.6180339) % 1;
-      moteSeed[i * 3 + 1] = (i * 2.7182818) % 1;
-      moteSeed[i * 3 + 2] = (i * 3.1415926) % 1;
+    const MOTE_N = tier === 'potato' ? 0 : tier === 'low' ? 32 : 112;
+    let updateWorldMotes = () => {};
+    if (MOTE_N > 0) {
+      const motePos = new Float32Array(MOTE_N * 3);
+      const moteSeed = new Float32Array(MOTE_N * 3);
+      for (let i = 0; i < MOTE_N; i++) {
+        moteSeed[i * 3]     = (i * 1.6180339) % 1;
+        moteSeed[i * 3 + 1] = (i * 2.7182818) % 1;
+        moteSeed[i * 3 + 2] = (i * 3.1415926) % 1;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      moteGeo.setAttribute('aSeed', new THREE.BufferAttribute(moteSeed, 3));
+      const uMoteCenter = { value: new THREE.Vector3() };
+      const uMoteCol = { value: new THREE.Color(getSectTheme(sect).primary).lerp(new THREE.Color('#f6d488'), 0.55) };
+      const moteMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: world.U.uTime, uCenter: uMoteCenter, uCol: uMoteCol },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute vec3 aSeed;
+          uniform float uTime;
+          uniform vec3 uCenter;
+          varying float vTw;
+          void main() {
+            float ang = aSeed.x * 6.2831853 + uTime * (0.04 + aSeed.z * 0.05);
+            float rad = 1.6 + aSeed.y * 13.5;
+            float px = uCenter.x + cos(ang) * rad + sin(uTime * 0.6 + aSeed.x * 18.0) * 0.55;
+            float pz = uCenter.z + sin(ang) * rad + cos(uTime * 0.5 + aSeed.y * 18.0) * 0.55;
+            float py = uCenter.y + 0.35 + mod(aSeed.z * 4.8 + uTime * (aSeed.y > 0.45 ? 0.16 : -0.14), 4.8);
+            vTw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (2.6 + aSeed.y * 3.8) + aSeed.x * 31.4), 2.0);
+            vec4 mv = modelViewMatrix * vec4(px, py, pz, 1.0);
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = clamp((16.0 + aSeed.y * 14.0) * (6.5 / max(1.5, -mv.z)), 4.0, 34.0);
+          }`,
+        fragmentShader: `
+          uniform vec3 uCol;
+          varying float vTw;
+          void main() {
+            vec2 q = gl_PointCoord - 0.5;
+            float r = length(q) * 2.0;
+            if (r > 1.0) discard;
+            float core = exp(-r * r * 14.0);
+            float rays = exp(-abs(q.x) * 22.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 22.0) * exp(-abs(q.x) * 5.0);
+            float a = (core * 1.15 + rays * 0.9 + pow(max(0.0, 1.0 - r), 2.5) * 0.4) * vTw;
+            vec3 col = mix(uCol, vec3(1.0, 0.98, 0.92), clamp(core * 0.8 + rays * 0.4, 0.0, 1.0));
+            gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+          }`,
+      });
+      const worldMotes = new THREE.Points(moteGeo, moteMat);
+      worldMotes.frustumCulled = false;
+      world.scene.add(worldMotes);
+      updateWorldMotes = (_t, cx, cy, cz) => { uMoteCenter.value.set(cx, cy, cz); };
     }
-    const moteGeo = new THREE.BufferGeometry();
-    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-    moteGeo.setAttribute('aSeed', new THREE.BufferAttribute(moteSeed, 3));
-    const uMoteCenter = { value: new THREE.Vector3() };
-    const uMoteCol = { value: new THREE.Color(getSectTheme(sect).primary).lerp(new THREE.Color('#f6d488'), 0.55) };
-    const moteMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: world.U.uTime, uCenter: uMoteCenter, uCol: uMoteCol },
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `
-        attribute vec3 aSeed;
-        uniform float uTime;
-        uniform vec3 uCenter;
-        varying float vTw;
-        void main() {
-          float ang = aSeed.x * 6.2831853 + uTime * (0.04 + aSeed.z * 0.05);
-          float rad = 1.6 + aSeed.y * 13.5;
-          float px = uCenter.x + cos(ang) * rad + sin(uTime * 0.6 + aSeed.x * 18.0) * 0.55;
-          float pz = uCenter.z + sin(ang) * rad + cos(uTime * 0.5 + aSeed.y * 18.0) * 0.55;
-          float py = uCenter.y + 0.35 + mod(aSeed.z * 4.8 + uTime * (aSeed.y > 0.45 ? 0.16 : -0.14), 4.8);
-          vTw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (2.6 + aSeed.y * 3.8) + aSeed.x * 31.4), 2.0);
-          vec4 mv = modelViewMatrix * vec4(px, py, pz, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp((16.0 + aSeed.y * 14.0) * (6.5 / max(1.5, -mv.z)), 4.0, 34.0);
-        }`,
-      fragmentShader: `
-        uniform vec3 uCol;
-        varying float vTw;
-        void main() {
-          vec2 q = gl_PointCoord - 0.5;
-          float r = length(q) * 2.0;
-          if (r > 1.0) discard;
-          float core = exp(-r * r * 14.0);
-          float rays = exp(-abs(q.x) * 22.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 22.0) * exp(-abs(q.x) * 5.0);
-          float a = (core * 1.15 + rays * 0.9 + pow(max(0.0, 1.0 - r), 2.5) * 0.4) * vTw;
-          vec3 col = mix(uCol, vec3(1.0, 0.98, 0.92), clamp(core * 0.8 + rays * 0.4, 0.0, 1.0));
-          gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
-        }`,
-    });
-    const worldMotes = new THREE.Points(moteGeo, moteMat);
-    worldMotes.frustumCulled = false;
-    world.scene.add(worldMotes);
-    const updateWorldMotes = (_t, cx, cy, cz) => { uMoteCenter.value.set(cx, cy, cz); };
 
     const fight = makeFight(sect), fightView = makeFightView(), effects = [];
     const pass = makeSpellPass(world.renderer, {
@@ -397,7 +399,6 @@ if (!walking) {                                              // scenery only: th
     sbBtn.textContent = '📜 Ấn Thức (N)';
     sbBtn.onclick = () => spellbook.toggle();
     top.append(sbBtn);
-    new MutationObserver(() => { sbBtn.hidden = travelList.classList.contains('open'); }).observe(travelList, { attributes: true, attributeFilter: ['class'] });
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (e.code === 'KeyN' && !e.repeat) spellbook.toggle();

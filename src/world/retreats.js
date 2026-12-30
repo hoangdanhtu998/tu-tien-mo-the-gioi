@@ -590,39 +590,47 @@ export function makeRetreats({ scene, pads, onToast }) {
     };
   }
 
-  function update(t, dt) {
+  function update(t, dt, px = 0, pz = 0, lite = false) {
+    const nearPad = (pad) => !lite || !pad || ((px - pad.x) ** 2 + (pz - pad.z) ** 2) < 78 * 78;
     if (refs.tuLinh) {
       const lv = lvOf('tu-linh-tran');
-      refs.tuLinh.sigil.visible = lv > 0;
-      refs.tuLinh.vortex.visible = lv > 0;
-      const ar = refs.tuLinh.armRings;
-      if (ar?.mid) ar.mid.rotation.y = t * 0.22;
-      if (ar?.inner) ar.inner.rotation.x = t * -0.30;
-      if (ar?.core) ar.core.rotation.y = t * 0.45;
-      if (lv > 0) {
-        refs.tuLinh.sigil.rotation.z = t * 0.20;
-        refs.tuLinh.vortex.rotation.y = t * (0.38 + lv * 0.06);
-        refs.tuLinh.obelisks.forEach((tip, i) => {
-          tip.position.y = 5.25 + Math.sin(t * 1.9 + i) * 0.18;
-          tip.rotation.y = t * 1.1 + i;
-        });
+      const vis = nearPad(pads?.array);
+      refs.tuLinh.g.visible = vis;
+      refs.tuLinh.sigil.visible = vis && lv > 0;
+      refs.tuLinh.vortex.visible = vis && lv > 0;
+      if (vis) {
+        const ar = refs.tuLinh.armRings;
+        if (ar?.mid) ar.mid.rotation.y = t * 0.22;
+        if (ar?.inner) ar.inner.rotation.x = t * -0.30;
+        if (ar?.core) ar.core.rotation.y = t * 0.45;
+        if (lv > 0) {
+          refs.tuLinh.sigil.rotation.z = t * 0.20;
+          refs.tuLinh.vortex.rotation.y = t * (0.38 + lv * 0.06);
+          refs.tuLinh.obelisks.forEach((tip, i) => {
+            tip.position.y = 5.25 + Math.sin(t * 1.9 + i) * 0.18;
+            tip.rotation.y = t * 1.1 + i;
+          });
+        }
       }
     }
 
     if (refs.anLinh) {
       const lv = lvOf('an-linh-tran');
-      refs.anLinh.g.visible = lv > 0;
-      if (lv > 0) {
+      const vis = nearPad(pads?.herbs) && lv > 0;
+      refs.anLinh.g.visible = vis;
+      if (vis) {
         refs.anLinh.mirrors.forEach((fire, i) => {
           fire.material.opacity = 0.65 + Math.sin(t * 3.2 + i * 1.7) * 0.14;
         });
       }
     }
 
+    const nearCave = nearPad(pads?.cave);
     if (refs.hoPhu) {
       const lv = lvOf('ho-phu-tran');
-      refs.hoPhu.g.visible = lv > 0;
-      if (lv > 0) {
+      const vis = nearCave && lv > 0;
+      refs.hoPhu.g.visible = vis;
+      if (vis) {
         refs.hoPhu.swordRing.rotation.y = t * 0.26;
         refs.hoPhu.barrierSigil.rotation.z = -t * 0.22;
         refs.hoPhu.swords.forEach((sw, i) => {
@@ -633,11 +641,12 @@ export function makeRetreats({ scene, pads, onToast }) {
 
     if (refs.cauldron) {
       const lv = lvOf('dan-phong');
-      refs.cauldron.activeFx.visible = lv > 0;
-      if (refs.cauldron.lidMesh) {
+      const vis = nearCave && lv > 0;
+      refs.cauldron.activeFx.visible = vis;
+      if (nearCave && refs.cauldron.lidMesh) {
         refs.cauldron.lidMesh.position.y = refs.cauldron.lidBaseY + (lv > 0 ? 0.14 + Math.sin(t * 2.2) * 0.08 : 0);
       }
-      if (lv > 0) {
+      if (vis) {
         const fS = 1.15 + Math.sin(t * 4.5) * 0.08;
         refs.cauldron.fireSprite.scale.set(fS, fS * 0.45, 1);
         refs.cauldron.steamSprite.position.y = 4.15 + Math.sin(t * 1.4) * 0.16;
@@ -650,8 +659,9 @@ export function makeRetreats({ scene, pads, onToast }) {
 
     if (refs.prison) {
       const lv = lvOf('hon-nguc');
-      refs.prison.activeChains.visible = lv > 0;
-      if (lv > 0) {
+      const vis = nearCave && lv > 0;
+      refs.prison.activeChains.visible = vis;
+      if (vis) {
         refs.prison.core.rotation.y = t * 0.72;
         refs.prison.core.position.y = 4.45 + Math.sin(t * 1.8) * 0.18;
         if (refs.prison.core.children[0]) refs.prison.core.children[0].rotation.z = t * 0.9;

@@ -17,7 +17,7 @@ export function resolution(renderer,limit,enabled=true){
     const average=elapsed/count;
     const old=scale;
     stable=average<S.good?stable+elapsed:0;
-    if(average>S.slow)scale=Math.max(.63,scale*.855);
+    if(average>S.slow)scale=Math.max(.48,scale*.84);
     if(stable>=S.stable){scale=Math.min(1,scale/.855);stable=0;}
     if(Math.abs(old-scale)>.001)size();
     count=elapsed=0;

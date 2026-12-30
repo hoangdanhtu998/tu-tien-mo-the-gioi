@@ -1011,9 +1011,9 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
       const mods = retreats.getModifiers();
       const mult = (nearArray ? 3.0 : nearCave ? 2.5 : 1.0) * mods.meditationMult;
 
-      // Passive Linh Viên (creatures + 3D plants) & 6 Công Trình (Hồn Ngục, Đan Phòng, Hộ Phủ Trận)
-      const sancTick = sanctuary.update(t, dt, mods.growSpeedMult);
-      const retTick = retreats.update(t, dt);
+      // Passive Linh Viên (creatures + 3D plants) & 6 Công Trình (with distance-culling on weak PCs!)
+      const sancTick = sanctuary.update(t, dt, mods.growSpeedMult, px, pz, low);
+      const retTick = retreats.update(t, dt, px, pz, low);
       if (sancTick.tuVi > 0 || retTick.tuVi > 0) st.tuVi += sancTick.tuVi + retTick.tuVi;
       if (sancTick.stones > 0) { st.stones += sancTick.stones; save('rpg_stones', st.stones); }
       if (retTick.autoBrewedPills > 0) {
@@ -1034,14 +1034,16 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
         }
       }
 
+      const orbCullSq = low ? 48 * 48 : 999999;
       for (const o of orbs) {
         const respawned = t - o.collectedAt > 45;
-        o.g.visible = respawned;
-        if (!respawned) continue;
+        const dSq = (px - o.x) ** 2 + (pz - o.z) ** 2;
+        o.g.visible = respawned && dSq < orbCullSq;
+        if (!o.g.visible) continue;
         o.g.position.y = o.y + Math.sin(t * 2.2 + o.phase) * 0.22;
         o.crystal.rotation.y = t * 1.4 + o.phase;
         o.halo.rotation.z = t * 1.1;
-        if ((px - o.x) ** 2 + (pz - o.z) ** 2 < 2.5 * 2.5) {
+        if (dSq < 2.5 * 2.5) {
           o.collectedAt = t;
           o.g.visible = false;
           if (o.kind === 'herb') { st.herbs += 1; save('rpg_herbs', st.herbs); }
@@ -1053,7 +1055,8 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
         }
       }
 
-      if (Math.floor(t * 6) !== Math.floor((t - dt) * 6)) {
+      const uiHz = low ? 2 : 6;
+      if (Math.floor(t * uiHz) !== Math.floor((t - dt) * uiHz)) {
         drawMinimap(px, pz, face);
         renderUI();
       }

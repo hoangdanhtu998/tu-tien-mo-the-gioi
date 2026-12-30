@@ -76,8 +76,18 @@ export const TERRACE_STEP = 2.1;
 // Erosion result, stored as a difference from base().
 const N = 512, HALF = 1600, CELL = (HALF * 2) / (N - 1);
 let delta = null;
+let terrainTier = 'medium';
+/** Call before first heightAt() so weak-PC (`potato`) skips the 5.6s synchronous erosion freeze! */
+export function setTerrainTier(t) { terrainTier = t || 'medium'; }
 
 function erode() {
+  if (terrainTier === 'potato') {
+    // Village, river & all 8 pads have lock=0 anyway; skipping distant erosion cuts startup by ~5.5s!
+    delta = new Float32Array(N * N);
+    return;
+  }
+  const droplets = terrainTier === 'low' ? 28000 : 130000;
+  const maxSteps = terrainTier === 'low' ? 32 : 46;
   const h = new Float32Array(N * N), h0 = new Float32Array(N * N), lock = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL, k = j * N + i;
@@ -91,9 +101,9 @@ function erode() {
     const w = Math.max(0, R + 0.5 - Math.hypot(dx, dy)); if (w > 0) { brush.push([dy * N + dx, w]); bw += w; }
   }
   brush.forEach((b) => { b[1] /= bw; });
-  for (let n = 0; n < 130000; n++) {
+  for (let n = 0; n < droplets; n++) {
     let x = 4 + r() * (N - 9), y = 4 + r() * (N - 9), dx = 0, dy = 0, v = 1, water = 1, sed = 0;
-    for (let s = 0; s < 46; s++) {
+    for (let s = 0; s < maxSteps; s++) {
       const i = x | 0, j = y | 0, k = j * N + i, fx = x - i, fy = y - j;
       const a = h[k], b = h[k + 1], c = h[k + N], d = h[k + N + 1];
       const gx = (b - a) * (1 - fy) + (d - c) * fy, gy = (c - a) * (1 - fx) + (d - b) * fx;

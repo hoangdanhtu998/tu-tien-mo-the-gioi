@@ -16,7 +16,7 @@ import { makeSquareLights } from '../world/square-lights.js';
 import { makeRain, rainAt } from '../world/rain.js';
 import { makeTerraces, makePatches } from '../world/terraces.js';
 import { PLACES } from '../world/place-list.js';
-import { getSites, heightAt, siteMask, riverX } from '../world/terrain-height.js';
+import { getSites, heightAt, siteMask, riverX, setTerrainTier } from '../world/terrain-height.js';
 import { makeWalk } from '../world/walk.js';
 import { makeRocks, placeRocks, makeGrass, makeMist } from '../world/details.js';
 import { makeXianxiaVista } from '../world/xianxia-sky-vista.js';
@@ -31,6 +31,8 @@ const drawnGround = (ground, q) => (x, z) => { const y = ground.userData.heightO
 export function createScene(canvas, tier = 'medium', placeId = null, walking = false, weather = 'auto') {
   const q = TIERS[tier] ?? TIERS.medium;
   const isLite = tier === 'low' || tier === 'potato';
+  setTerrainTier(tier);
+  U.uLite.value = isLite ? 1 : 0;
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: q.antialias !== false,

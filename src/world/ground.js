@@ -106,42 +106,43 @@ export function makeGround(N) {
       c = mix(c, gravel, isShore);
       c *= mix(0.40, 1.0, smoothstep(0.02, 0.34, vW.y + (n3.g-0.5)*0.16));
 
-      // fine relief + AAA close-to-aerial micro-grain, karst cliff chiseling & sunlit mineral specular gleam!
+      // fine relief + AAA close-to-aerial micro-grain (skipped on uLite weak-PC mode to cut ~40% fragment cost!)
       vec2 b1 = texture2D(tBump, p*0.31).rg-0.5, b2 = texture2D(tBump, p*0.035).rg-0.5;
-      vec2 bMid = texture2D(tBump, p*0.85).rg-0.5;
-      vec2 bMicro = texture2D(tBump, p*2.65).rg-0.5;
-      vec4 nMid = texture2D(tNoise, p*0.78);
-      vec4 nMicro = texture2D(tNoise, p*6.4);
-      float closeK = 1.0 - smoothstep(10.0, 88.0, far);
-      // Tactile wild-grass, moss & pebble breakup (crisp both on foot AND flying 40m high on Dragon!)
-      float tuft = smoothstep(0.28, 0.76, nMid.g * 0.58 + n3.r * 0.42);
-      c *= mix(1.0, 0.72 + 0.46 * tuft, (1.0 - isRock) * (1.0 - wet) * 0.65);
-      c *= mix(1.0, 0.76 + 0.46 * nMicro.g + 0.18 * (nMicro.r - 0.5), closeK * (1.0 - wet));
-      wn.xz += (b1*1.05*near + b2*0.72 + bMid*0.88*near + bMicro*1.25*closeK) * (1.0-isRock) * (1.0-wet) * (1.0+isShore*1.25);
-      vec2 fiberN=texture2D(tBump,fiberUv).rg-.5;
-      wn.xz+=fiberN*.38*near*(1.-isRock)*(1.-wet)*(1.-lm.r)*(1.-isShore);
-      // Chiseled granite cliff strata, deep rock fractures & mossy crevices
-      vec2 g1 = texture2D(tBump, lean*vec2(0.034,0.0062)).ba-0.5, g2 = texture2D(tBump, lean*vec2(0.0105,0.0016)).ba-0.5;
-      vec2 gFine = texture2D(tBump, rs*vec2(0.85, 0.42)).rg-0.5;
-      float cliffCrack = smoothstep(0.12, 0.48, texture2D(tNoise, rs*vec2(0.52, 0.18)).b);
-      // Broken sediment beds catch moss where the cliff flattens and collects water.
-      float seam = vW.y*.84 + n1.r*2.3 + n2.g*.52 + dot(vW.xz,vec2(.05,-.035));
-      float stratum = (1.-smoothstep(.04,.23,abs(sin(seam))))*(1.-smoothstep(.15,.8,fwidth(seam)));
-      float moss = smoothstep(.38,.72,wn.y)*smoothstep(.48,.75,n1.g*.6+n2.r*.4);
-      c *= mix(1.,.7+.4*cliffCrack-.18*stratum,isRock);
-      c = mix(c,vec3(.076,.109,.053)*(.7+.55*n3.g),isRock*moss*.7);
-      vec3 tang = abs(wn.x) > abs(wn.z) ? vec3(0.0,0.0,1.0) : vec3(1.0,0.0,0.0);
-      wn += (tang*(g1.x*1.05+g2.x*1.28+gFine.x*0.95*near) + vec3(0.0,1.0,0.0)*(g1.y*0.42+g2.y*0.52+gFine.y*0.65*near)) * isRock;
-      wn = normalize(wn);
-      // Subtle AAA grazing sunlit mineral / dew specular catch (zero plastic, crisp rocky & grass highlights!)
-      vec3 viewV = normalize(uEye - vW);
-      vec3 halfV = normalize(uSun + viewV);
-      float ndh = max(0.0, dot(wn, halfV));
-      float rimG = pow(max(0.0, 1.0 - max(0.0, dot(wn, viewV))), 3.2);
-      float rockSpec = pow(ndh, 28.0) * (0.28 + 0.45 * cliffCrack) * isRock;
-      float shoreSpec = pow(ndh, 42.0) * 0.48 * isShore * closeK;
-      float grassSheen = rimG * 0.14 * (1.0 - isRock) * (1.0 - lm.r) * max(uSun.y + 0.15, 0.0);
-      glow += uSunCol * (rockSpec + shoreSpec + grassSheen) * hillSun(vW.xz) * (1.0 - 0.65 * uNight);
+      if (uLite < 0.5) {
+        vec2 bMid = texture2D(tBump, p*0.85).rg-0.5;
+        vec2 bMicro = texture2D(tBump, p*2.65).rg-0.5;
+        vec4 nMid = texture2D(tNoise, p*0.78);
+        vec4 nMicro = texture2D(tNoise, p*6.4);
+        float closeK = 1.0 - smoothstep(10.0, 88.0, far);
+        float tuft = smoothstep(0.28, 0.76, nMid.g * 0.58 + n3.r * 0.42);
+        c *= mix(1.0, 0.72 + 0.46 * tuft, (1.0 - isRock) * (1.0 - wet) * 0.65);
+        c *= mix(1.0, 0.76 + 0.46 * nMicro.g + 0.18 * (nMicro.r - 0.5), closeK * (1.0 - wet));
+        wn.xz += (b1*1.05*near + b2*0.72 + bMid*0.88*near + bMicro*1.25*closeK) * (1.0-isRock) * (1.0-wet) * (1.0+isShore*1.25);
+        vec2 fiberN=texture2D(tBump,fiberUv).rg-.5;
+        wn.xz+=fiberN*.38*near*(1.-isRock)*(1.-wet)*(1.-lm.r)*(1.-isShore);
+        vec2 g1 = texture2D(tBump, lean*vec2(0.034,0.0062)).ba-0.5, g2 = texture2D(tBump, lean*vec2(0.0105,0.0016)).ba-0.5;
+        vec2 gFine = texture2D(tBump, rs*vec2(0.85, 0.42)).rg-0.5;
+        float cliffCrack = smoothstep(0.12, 0.48, texture2D(tNoise, rs*vec2(0.52, 0.18)).b);
+        float seam = vW.y*.84 + n1.r*2.3 + n2.g*.52 + dot(vW.xz,vec2(.05,-.035));
+        float stratum = (1.-smoothstep(.04,.23,abs(sin(seam))))*(1.-smoothstep(.15,.8,fwidth(seam)));
+        float moss = smoothstep(.38,.72,wn.y)*smoothstep(.48,.75,n1.g*.6+n2.r*.4);
+        c *= mix(1.,.7+.4*cliffCrack-.18*stratum,isRock);
+        c = mix(c,vec3(.076,.109,.053)*(.7+.55*n3.g),isRock*moss*.7);
+        vec3 tang = abs(wn.x) > abs(wn.z) ? vec3(0.0,0.0,1.0) : vec3(1.0,0.0,0.0);
+        wn += (tang*(g1.x*1.05+g2.x*1.28+gFine.x*0.95*near) + vec3(0.0,1.0,0.0)*(g1.y*0.42+g2.y*0.52+gFine.y*0.65*near)) * isRock;
+        wn = normalize(wn);
+        vec3 viewV = normalize(uEye - vW);
+        vec3 halfV = normalize(uSun + viewV);
+        float ndh = max(0.0, dot(wn, halfV));
+        float rimG = pow(max(0.0, 1.0 - max(0.0, dot(wn, viewV))), 3.2);
+        float rockSpec = pow(ndh, 28.0) * (0.28 + 0.45 * cliffCrack) * isRock;
+        float shoreSpec = pow(ndh, 42.0) * 0.48 * isShore * closeK;
+        float grassSheen = rimG * 0.14 * (1.0 - isRock) * (1.0 - lm.r) * max(uSun.y + 0.15, 0.0);
+        glow += uSunCol * (rockSpec + shoreSpec + grassSheen) * hillSun(vW.xz) * (1.0 - 0.65 * uNight);
+      } else {
+        wn.xz += (b1*0.85*near + b2*0.62) * (1.0-isRock) * (1.0-wet);
+        wn = normalize(wn);
+      }
       diffuseColor.rgb = c;`,
   });
   /** Height of the drawn mesh at (x, z), lowest corner of its cell when `low`. */

@@ -284,13 +284,13 @@ export function makeVillage() {
         c = mix(vec3(0.165,0.150,0.118), vec3(0.040,0.028,0.020), bar);
         float on = vT.x*smoothstep(0.18,0.75,uNight); glow = vec3(1.0,0.50,0.17)*on*0.95*(1.0-0.80*bar)*(0.75+0.35*b.r);
       }
-      // AAA Architectural Chiseled Micro-Relief & Weathering (rough-hewn granite cracks, timber grain, zero smooth clay!)
-      vec3 vEye = normalize(uEye - vW);
-      vec3 vHalf = normalize(uSun + vEye);
-      float archNear = 1.0 - smoothstep(10.0, 62.0, far);
-      vec4 microN = texture2D(tNoise, vUv2 * 6.5 + vW.xz * 0.48);
-      vec2 archBump = (texture2D(tBump, vUv2 * 3.8 + vW.xz * 0.35).rg - 0.5) + (texture2D(tBump, vUv2 * 11.5).rg - 0.5) * 0.65;
-      if (m < 3.5) {
+      // AAA Architectural Chiseled Micro-Relief & Weathering (skipped on uLite weak-PC mode for max FPS!)
+      if (uLite < 0.5 && m < 3.5) {
+        vec3 vEye = normalize(uEye - vW);
+        vec3 vHalf = normalize(uSun + vEye);
+        float archNear = 1.0 - smoothstep(10.0, 62.0, far);
+        vec4 microN = texture2D(tNoise, vUv2 * 6.5 + vW.xz * 0.48);
+        vec2 archBump = (texture2D(tBump, vUv2 * 3.8 + vW.xz * 0.35).rg - 0.5) + (texture2D(tBump, vUv2 * 11.5).rg - 0.5) * 0.65;
         vec3 aTx = abs(wn.y) > 0.85 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), wn));
         vec3 aTy = normalize(cross(wn, aTx));
         float bStr = (m < 0.5) ? 0.28 : ((m > 2.5) ? 0.68 : 0.42);

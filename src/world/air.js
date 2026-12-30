@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export const U = {
-  uRain: { value: 0 },
+  uRain: { value: 0 }, uLite: { value: 0 },
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uDisc: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, 1, 0) },
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
@@ -14,7 +14,7 @@ export const U = {
 };
 
 export const AIR = /* glsl */`
-uniform float uTime, uHaze, uMist, uNight, uSunElev, uRain;
+uniform float uTime, uHaze, uMist, uNight, uSunElev, uRain, uLite;
 uniform vec3 uSun, uSunCol, uDisc, uZenith, uHorizon, uGlow, uEye;
 uniform vec4 uHorA, uHorB;
 uniform sampler2D tNoise, tBump, tNormal, tHor0, tHor1;
