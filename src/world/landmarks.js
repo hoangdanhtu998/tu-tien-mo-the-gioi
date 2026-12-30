@@ -8,8 +8,8 @@ import {SILK} from '../timing.js';
 import {rng} from './noise.js';
 const {PI,sin,cos,abs}=Math,tau=2*PI;
 const V=(...a)=>new T.Vector3(...a);
-const wood='#502619',red='#943a1c',tile='#303b3c',copper='#b5753d',brass='#dfa65e';
-const stone='#414b4d',sea='#316357',jade='#cfc09a',ivory='#e7d8ac',lamp='#ff9c38';
+const wood='#462c1e',red='#7e301c',tile='#2c3234',copper='#66543e',brass='#9a8658';
+const stone='#414546',sea='#316357',jade='#cfc09a',ivory='#ddd0b0',lamp='#e69644';
 const angle=(a,r,y=0)=>V(r*cos(a),y,r*sin(a));
 function craft(low,site){
   const ground=(x,z)=>heightAt(x+site.x,z+site.z)-site.y;
@@ -197,7 +197,7 @@ function craft(low,site){
         const p=V(-6.21+R()*.71,-.14,s*(2.19+2.28*R()));
         const a=R()*tau,r=.09+R()*.27,h=.76+R()*2.13;
         const axis=angle(a,.45,h);
-        surf(5,3,j%3?sea:jade,4,(u,v)=>p.clone().addScaledVector(axis,[0,.2,.81,1][Math.round(3*v)])
+        surf(5,3,j%3?stone:jade,0,(u,v)=>p.clone().addScaledVector(axis,[0,.2,.81,1][Math.round(3*v)])
           .add(angle(a+tau*u,[.85,1,.7,0][Math.round(v*3)]*r,.16*sin(u*tau)*(v<1?1:0))));
       }
       for(let j=0;j<3;j++)pipe(t=>V(-6.452,1.59+(1+j*.061)*sin(PI*t+PI/2),s*(.72+.05*j)*sin(t*PI)),
@@ -212,8 +212,8 @@ function craft(low,site){
       }
       shade(V(-5.83,3.48,1.51*s),.226);
     }
-    turn(V(-6.452,.94,0),1.21,[.004,.251,.334,.205,.004],jade,4,7);
-    turn(V(.60,.202,0),.06,[.46,.49,.47],sea,1);
+    turn(V(-6.452,.94,0),1.21,[.004,.251,.334,.205,.004],stone,0,7);
+    turn(V(.60,.202,0),.06,[.46,.49,.47],stone,0);
   }
   function pavilion(){
     for(let i=0;i<6;i++){
@@ -222,7 +222,7 @@ function craft(low,site){
       const ridge=t=>angle(a,.14+4.96*t,6.39-4.71*t+1.60*t*t+.59*t**7);
       pipe(ridge,.119,tile,0,15);
       pipe(t=>ridge(t).add(V(0,.101,0)),.041,copper,1,14);
-      pipe(t=>ridge(1).add(angle(a,t*.62,.67*t*t)),t=>.127*(1-t*t),sea,1,10);
+      pipe(t=>ridge(1).add(angle(a,t*.62,.67*t*t)),t=>.127*(1-t*t),tile,0,10);
       const p=angle(a,4.89,3.53);
       for(let j=-1;j<=1;j++){
         const y=.27+.11*(j+1),c=p.clone().add(angle(a+PI/2,j*.124,-y));

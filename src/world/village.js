@@ -290,16 +290,18 @@ export function makeVillage() {
       float archNear = 1.0 - smoothstep(10.0, 62.0, far);
       vec4 microN = texture2D(tNoise, vUv2 * 6.5 + vW.xz * 0.48);
       vec2 archBump = (texture2D(tBump, vUv2 * 3.8 + vW.xz * 0.35).rg - 0.5) + (texture2D(tBump, vUv2 * 11.5).rg - 0.5) * 0.65;
-      if (m > 0.5 && m < 3.5) {
+      if (m < 3.5) {
         vec3 aTx = abs(wn.y) > 0.85 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), wn));
         vec3 aTy = normalize(cross(wn, aTx));
-        float bStr = (m > 2.5) ? 0.62 : 0.38;
+        float bStr = (m < 0.5) ? 0.28 : ((m > 2.5) ? 0.68 : 0.42);
         wn = normalize(wn + (aTx * archBump.x + aTy * archBump.y) * bStr * archNear);
         float crack = smoothstep(0.06, 0.34, microN.b);
-        c *= mix(1.0, (0.72 + 0.46 * microN.g) * (0.78 + 0.22 * crack), archNear);
-        float vNdh = max(0.0, dot(wn, vHalf));
-        float tileGlaze = (m < 1.5) ? pow(vNdh, 36.0) * 0.36 : (m < 2.5 ? pow(vNdh, 18.0) * 0.14 : pow(vNdh, 24.0) * 0.18);
-        glow += uSunCol * tileGlaze * (0.55 + 0.45 * microN.g) * hillSun(vW.xz) * (1.0 - 0.6 * uNight);
+        c *= mix(1.0, (0.72 + 0.46 * microN.g) * (0.78 + 0.22 * crack), archNear * (m < 0.5 ? 0.55 : 1.0));
+        if (m > 0.5) {
+          float vNdh = max(0.0, dot(wn, vHalf));
+          float tileGlaze = (m < 1.5) ? pow(vNdh, 36.0) * 0.32 : (m < 2.5 ? pow(vNdh, 18.0) * 0.12 : pow(vNdh, 24.0) * 0.16);
+          glow += uSunCol * tileGlaze * (0.55 + 0.45 * microN.g) * hillSun(vW.xz) * (1.0 - 0.6 * uNight);
+        }
       }
       diffuseColor.rgb = c; vec4 nm = texture2D(tNormal, mapUv(vW.xz)); ao = nm.b*mix(0.62,1.0,smoothstep(0.0,1.6,vT.z+1.0))*(0.75+0.25*max(wn.y,0.0)+0.12);`,
   });

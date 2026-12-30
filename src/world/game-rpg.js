@@ -113,8 +113,8 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
   const crysBump = new THREE.CanvasTexture(cBump); crysBump.wrapS = crysBump.wrapT = THREE.RepeatWrapping;
 
   // Natural rough-cut Nephrite Jade Ore & Warm Amber Spirit Herbs (ZERO cheap neon 3.2m laser cones!)
-  const stoneMat = new THREE.MeshStandardMaterial({ color: '#4d7364', metalness: 0.24, roughness: 0.44, bumpMap: crysBump, bumpScale: 0.026, emissive: '#142c24', emissiveIntensity: 0.32 });
-  const herbMat  = new THREE.MeshStandardMaterial({ color: '#a8843c', metalness: 0.18, roughness: 0.48, bumpMap: crysBump, bumpScale: 0.026, emissive: '#3a260a', emissiveIntensity: 0.30 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#58665e', metalness: 0.12, roughness: 0.60, bumpMap: crysBump, bumpScale: 0.045, emissive: '#121a16', emissiveIntensity: 0.18 });
+  const herbMat  = new THREE.MeshStandardMaterial({ color: '#8a7242', metalness: 0.10, roughness: 0.62, bumpMap: crysBump, bumpScale: 0.045, emissive: '#221808', emissiveIntensity: 0.18 });
   const ringMat  = new THREE.MeshBasicMaterial({ color: '#e6d4a4', transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
   const SPOTS = [
