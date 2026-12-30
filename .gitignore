@@ -3,6 +3,7 @@ dist
 proof
 output
 ThapTamMon-QA-1226
+third_party
 .claude
 *.mp4
 *.zip
