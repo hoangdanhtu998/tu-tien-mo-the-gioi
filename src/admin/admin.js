@@ -250,3 +250,86 @@ if (typeof BroadcastChannel !== 'undefined') {
   ch.addEventListener('message', renderPlayers);
 }
 addEventListener('storage', renderPlayers);
+
+// --- Portal Hub: Tổng hợp tất cả liên kết Game, Công cụ 3D & Deploy ---
+const hubGrid = $('portalHubGrid');
+if (hubGrid) {
+  const origin = location.origin.replace(/\/$/, '');
+  const links = [
+    {
+      title: '⛰️ Thế Giới Mở 3D (Game Chính)',
+      desc: 'Khám phá bản đồ tu tiên, hái linh thảo, thiền định, luyện đan, đột phá cảnh giới & kỳ quan viễn cảnh.',
+      url: `${origin}/`,
+    },
+    {
+      title: '⚔️ Đấu Trường · Tiên Cảnh',
+      desc: '6 Tiên Cảnh 3D thử chiêu thức & combo J K L U I O cho toàn bộ 14 môn phái.',
+      url: `${origin}/?arena=1`,
+    },
+    {
+      title: '👘 Xưởng Nhân Vật & Trang Phục',
+      desc: '11 nhân vật 3D, 14 môn phái, giới tính, độ tuổi, 8 thần binh, 12 bộ preset & 8 màu nhuộm lụa.',
+      url: `${origin}/nhan-vat.html`,
+    },
+    {
+      title: '💎 Kho Assets 3D (Xoay 360°)',
+      desc: 'Soi trực tiếp 3D toàn bộ Nhân vật, Thần binh, 193 Chiêu thức & Bộ Preset trang phục.',
+      url: `${origin}/assets.html`,
+    },
+    {
+      title: '📜 Thư Viện Môn Phái',
+      desc: 'Danh mục 14 môn phái, hệ thống chiêu thức & bản sắc từng tông môn.',
+      url: `${origin}/mon-phai.html`,
+    },
+    {
+      title: '🛡️ Thiên Đạo Admin (Trang này)',
+      desc: 'Quản trị nội bộ ≤10 người chơi, đồng bộ Cloudflare KV (mã PIN mặc định: 8888).',
+      url: `${origin}/admin`,
+    },
+    {
+      title: '🐙 GitHub Repository',
+      desc: 'Mã nguồn dự án — mỗi lần push nhánh main sẽ tự động build & deploy lên Cloudflare.',
+      url: 'https://github.com/hoangdanhtu998/tu-tien-mo-the-gioi',
+    },
+    {
+      title: '☁️ Cloudflare Workers Dashboard',
+      desc: 'Quản lý lịch sử build, logs, KV TU_TIEN_KV và cấu hình tên miền.',
+      url: 'https://dash.cloudflare.com/5b276c9d1dd9d59ec951e55365debd2d/workers/services/view/tu-tien-mo-the-gioi/production/builds',
+    },
+  ];
+
+  const copyText = async (txt, label) => {
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast(`✦ Đã copy ${label}!`);
+    } catch {
+      prompt(`Copy ${label}:`, txt);
+    }
+  };
+
+  hubGrid.innerHTML = '';
+  for (const item of links) {
+    const el = document.createElement('div');
+    el.className = 'hub-item';
+    el.innerHTML = `
+      <div>
+        <b>${item.title}</b>
+        <small>${item.desc}</small>
+        <div class="hub-url">${item.url}</div>
+      </div>
+      <div class="hub-actions">
+        <a href="${item.url}" target="_blank" rel="noopener"><button class="primary">Mở trang ↗</button></a>
+        <button type="button" class="copy-btn">Copy</button>
+      </div>`;
+    el.querySelector('.copy-btn').onclick = () => copyText(item.url, item.title);
+    hubGrid.append(el);
+  }
+
+  const copyAllBtn = $('copyAllLinksBtn');
+  if (copyAllBtn) {
+    copyAllBtn.onclick = () => {
+      const txt = links.map((l) => `${l.title}: ${l.url}`).join('\n');
+      copyText(txt, 'toàn bộ danh sách link');
+    };
+  }
+}

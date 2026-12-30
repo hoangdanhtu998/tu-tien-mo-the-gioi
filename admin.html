@@ -41,6 +41,16 @@
     .tele-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
     .tele-btn { text-align: left; padding: 10px 12px; display: grid; gap: 2px; }
     .tele-btn span { font-size: 11px; color: var(--muted); }
+    .hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
+    .hub-item { background: rgba(12,15,20,.65); border: 1px solid rgba(218,180,104,.22); border-radius: 9px; padding: 12px 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: border-color .15s, transform .12s; }
+    .hub-item:hover { border-color: var(--gold2); transform: translateY(-1px); }
+    .hub-item b { color: var(--gold2); font-size: 14px; display: block; margin-bottom: 3px; }
+    .hub-item small { color: var(--muted); font-size: 12px; line-height: 1.4; display: block; }
+    .hub-item .hub-url { font-size: 11px; color: #7fa6c9; word-break: break-all; margin-top: 4px; opacity: .85; }
+    .hub-actions { display: flex; gap: 6px; }
+    .hub-actions a { flex: 1; text-decoration: none; }
+    .hub-actions a button { width: 100%; padding: 6px 8px; font-size: 12px; }
+    .hub-actions button.copy-btn { padding: 6px 10px; font-size: 12px; }
     .toast { position: fixed; bottom: 18px; right: 18px; background: #1d2430; border: 1px solid var(--gold); color: var(--gold2); padding: 10px 16px; border-radius: 8px; box-shadow: 0 10px 26px rgba(0,0,0,.5); z-index: 40; }
     #lock { position: fixed; inset: 0; background: rgba(10,13,18,.94); z-index: 50; display: grid; place-items: center; backdrop-filter: blur(8px); }
     #lock[hidden] { display: none; }
@@ -63,14 +73,24 @@
       <span class="badge"><i class="dot"></i> Nội bộ ≤10 người · Cloudflare Ready</span>
     </div>
     <div class="row">
-      <a href="./index.html?arena=1&p=tho&q=high" target="_blank"><button>Mở Đấu Trường</button></a>
-      <a href="./index.html?p=tho&q=high" target="_blank"><button>Mở Thế Giới Mở</button></a>
-      <a href="./nhan-vat.html" target="_blank"><button>Tạo Hình Mặt</button></a>
+      <a href="./index.html" target="_blank"><button>Thế Giới Mở</button></a>
+      <a href="./index.html?arena=1" target="_blank"><button>Đấu Trường</button></a>
+      <a href="./nhan-vat.html" target="_blank"><button>Xưởng Nhân Vật</button></a>
+      <a href="./assets.html" target="_blank"><button>Kho Assets 3D</button></a>
+      <a href="./mon-phai.html" target="_blank"><button>Môn Phái</button></a>
       <button id="lockBtn">Khóa Admin</button>
     </div>
   </header>
 
   <main>
+    <section class="card">
+      <h2>
+        <span>✦ Cổng Tổng Hợp Liên Kết (Tất Cả Trang Game & Quản Trị)</span>
+        <button id="copyAllLinksBtn" class="primary">Copy Toàn Bộ Link</button>
+      </h2>
+      <div id="portalHubGrid" class="hub-grid"></div>
+    </section>
+
     <section class="grid-4">
       <div class="kpi"><small>Người chơi trực tuyến</small><b id="kpiOnline">0 / 10</b></div>
       <div class="kpi"><small>Tổng giờ chơi tích lũy</small><b id="kpiHours">00:00:00</b></div>
