@@ -262,16 +262,266 @@ function getDragonScaleMaps() {
   return dragonScaleMaps;
 }
 
+// --- Procedural Crisp 512x512 Overlapping Phoenix Fire-Feather Plumage & Molten-Gold Bump Maps ---
+let phoenixFeatherMaps = null;
+function getPhoenixFeatherMaps() {
+  if (phoenixFeatherMaps) return phoenixFeatherMaps;
+  const S = 512;
+  const cCol = document.createElement('canvas'); cCol.width = cCol.height = S;
+  const cBmp = document.createElement('canvas'); cBmp.width = cBmp.height = S;
+  const gC = cCol.getContext('2d'), gB = cBmp.getContext('2d');
+  gC.fillStyle = '#4c0905'; gC.fillRect(0, 0, S, S);
+  gB.fillStyle = '#1a1a1a'; gB.fillRect(0, 0, S, S);
+
+  const cols = 12, rows = 14;
+  const cw = S / cols, rh = S / rows;
+  for (let r = -1; r <= rows + 1; r++) {
+    for (let c = -1; c <= cols + 1; c++) {
+      const cx = (c + (r % 2) * 0.5) * cw;
+      const cy = r * rh;
+      // Rich Vermilion-Crimson base -> Blazing Orange mid -> Molten Gold glowing feather rim
+      const gradC = gC.createLinearGradient(cx, cy - rh * 0.7, cx, cy + rh * 0.75);
+      gradC.addColorStop(0.0, '#6e0d08');
+      gradC.addColorStop(0.45, '#c8240c');
+      gradC.addColorStop(0.78, '#ff6e14');
+      gradC.addColorStop(1.0, '#ffdf68');
+      gC.fillStyle = gradC;
+      gC.beginPath();
+      gC.ellipse(cx, cy, cw * 0.48, rh * 0.78, 0, 0, Math.PI * 2);
+      gC.fill();
+      // Feather quill rachis & golden barb highlights
+      gC.strokeStyle = 'rgba(255, 226, 128, 0.72)';
+      gC.lineWidth = 1.6;
+      gC.beginPath();
+      gC.moveTo(cx, cy - rh * 0.55);
+      gC.lineTo(cx, cy + rh * 0.65);
+      gC.stroke();
+      for (let b = -3; b <= 3; b++) {
+        const by = cy + b * rh * 0.16;
+        gC.strokeStyle = 'rgba(255, 195, 85, 0.34)';
+        gC.lineWidth = 0.9;
+        gC.beginPath();
+        gC.moveTo(cx, by);
+        gC.lineTo(cx + cw * 0.36, by + rh * 0.18);
+        gC.moveTo(cx, by);
+        gC.lineTo(cx - cw * 0.36, by + rh * 0.18);
+        gC.stroke();
+      }
+      // Matching crisp bump relief
+      const gradB = gB.createRadialGradient(cx, cy + rh * 0.12, cw * 0.05, cx, cy, cw * 0.58);
+      gradB.addColorStop(0.0, '#ffffff');
+      gradB.addColorStop(0.65, '#8c8c8c');
+      gradB.addColorStop(1.0, '#141414');
+      gB.fillStyle = gradB;
+      gB.beginPath();
+      gB.ellipse(cx, cy, cw * 0.46, rh * 0.75, 0, 0, Math.PI * 2);
+      gB.fill();
+    }
+  }
+  const map = new THREE.CanvasTexture(cCol);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2.2, 2.2);
+  const bumpMap = new THREE.CanvasTexture(cBmp);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2.2, 2.2);
+  phoenixFeatherMaps = { map, bumpMap };
+  return phoenixFeatherMaps;
+}
+
+// --- Live GLSL Animated Fire-Flame Ribbon Shader (Phoenix Wings, Tail & Crest Fire!) ---
+function makeFlameShaderMat(coreHex = '#fff4b8', midHex = '#ff6a10', edgeHex = '#b81006') {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uCore: { value: new THREE.Color(coreHex) },
+      uMid:  { value: new THREE.Color(midHex) },
+      uEdge: { value: new THREE.Color(edgeHex) },
+    },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float flutter = sin(uv.x * 9.0 - uTime * 7.5 + p.x * 1.4) * 0.14 * uv.x;
+        p.y += flutter + uv.x * uv.x * 0.18;
+        p.x += cos(uv.x * 6.5 - uTime * 5.8) * 0.08 * uv.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uCore, uMid, uEdge;
+      varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+      }
+      float fbm(vec2 p){
+        float s = 0.0, a = 0.52;
+        for(int i=0;i<4;i++){ s += a * vn(p); p = p * 2.06 + vec2(1.7, 3.1); a *= 0.5; }
+        return s;
+      }
+      void main() {
+        float across = sin(vUv.y * 3.14159);
+        float along = smoothstep(0.0, 0.12, vUv.x) * pow(1.0 - vUv.x, 1.15);
+        float n = fbm(vec2(vUv.x * 5.5 - uTime * 3.4, vUv.y * 3.6 + sin(uTime * 1.8) * 0.3));
+        float tongue = smoothstep(0.24, 0.78, n * across * 1.45);
+        float alpha = tongue * along * 0.92;
+        if (alpha < 0.02) discard;
+        vec3 col = mix(uEdge, uMid, smoothstep(0.15, 0.62, n));
+        col = mix(col, uCore, smoothstep(0.58, 0.92, n * across * (1.15 - vUv.x * 0.5)));
+        gl_FragColor = vec4(col, alpha);
+      }`,
+  });
+}
+
+// --- GPU-Animated 4-Point Sparkling Ember / Spirit-Mote Cloud (Phoenix Fire / Dragon Gold / Fox Rose) ---
+function makeCreatureEmbers({ count = 160, spanX = 2.6, spanY = 1.4, spanZ = 3.2, colA = '#ffdf78', colB = '#ff5412', riseSpeed = 1.1, sizeMul = 22.0 }) {
+  const pos = new Float32Array(count * 3);
+  const seed = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    seed[i * 3]     = (i * 0.6180339) % 1;
+    seed[i * 3 + 1] = (i * 0.7548776) % 1;
+    seed[i * 3 + 2] = (i * 0.5698402) % 1;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uColA: { value: new THREE.Color(colA) },
+      uColB: { value: new THREE.Color(colB) },
+      uSpan: { value: new THREE.Vector3(spanX, spanY, spanZ) },
+      uRise: { value: riseSpeed },
+      uSize: { value: sizeMul },
+    },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aSeed;
+      uniform float uTime, uRise, uSize;
+      uniform vec3 uSpan;
+      varying float vLife, vMix;
+      void main() {
+        float life = fract(aSeed.z + uTime * (0.28 + aSeed.x * 0.35));
+        vLife = life;
+        vMix = aSeed.y;
+        float ang = aSeed.x * 6.2831853 + uTime * 0.8;
+        vec3 p = vec3(
+          (aSeed.x * 2.0 - 1.0) * uSpan.x + sin(uTime * 2.6 + aSeed.y * 16.0) * 0.35 * life,
+          (aSeed.y * 2.0 - 1.0) * uSpan.y * 0.45 + life * uSpan.y * uRise,
+          (aSeed.y * 2.0 - 1.0) * uSpan.z * 0.75 - life * uSpan.z * 0.85
+        );
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float fade = sin(life * 3.14159);
+        gl_PointSize = clamp(uSize * (0.5 + 0.8 * aSeed.x) * fade * (10.0 / max(1.8, -mv.z)), 3.0, 42.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uColA, uColB;
+      varying float vLife, vMix;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float r = length(q) * 2.0;
+        if (r > 1.0) discard;
+        float core = exp(-r * r * 12.0);
+        float star = exp(-abs(q.x) * 20.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 20.0) * exp(-abs(q.x) * 5.0);
+        float a = clamp((core * 1.2 + star * 0.85 + pow(1.0 - r, 2.5) * 0.45) * sin(vLife * 3.14159), 0.0, 1.0);
+        vec3 col = mix(uColA, uColB, vLife * 0.75 + vMix * 0.25);
+        gl_FragColor = vec4(col, a);
+      }`,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return { pts, mat };
+}
+
+function attachCreatureVfx(group, vfxKind, scale) {
+  const updaters = [];
+  if (vfxKind === 'phoenix-fire') {
+    const flameMat = makeFlameShaderMat('#fff8c4', '#ff6c12', '#c21206');
+    // 6 Blazing GLSL Fire-Flame Ribbons streaming off both wings & tail!
+    const ribbonSpecs = [
+      // Left wing fire trails
+      { x: -1.45 * scale, y: 0.22 * scale, z: -0.35 * scale, w: 0.65 * scale, len: 2.8 * scale, ry:  0.14 },
+      { x: -2.25 * scale, y: 0.36 * scale, z: -0.25 * scale, w: 0.52 * scale, len: 2.5 * scale, ry:  0.22 },
+      // Right wing fire trails
+      { x:  1.45 * scale, y: 0.22 * scale, z: -0.35 * scale, w: 0.65 * scale, len: 2.8 * scale, ry: -0.14 },
+      { x:  2.25 * scale, y: 0.36 * scale, z: -0.25 * scale, w: 0.52 * scale, len: 2.5 * scale, ry: -0.22 },
+      // Center & tail fire plumes
+      { x:  0.00,         y: 0.12 * scale, z: -1.65 * scale, w: 0.95 * scale, len: 3.6 * scale, ry:  0.00 },
+      { x:  0.00,         y: 0.55 * scale, z:  0.35 * scale, w: 0.55 * scale, len: 1.9 * scale, ry:  0.00 },
+    ];
+    for (const s of ribbonSpecs) {
+      const geo = new THREE.PlaneGeometry(s.len, s.w, 16, 4);
+      geo.rotateY(Math.PI * 0.5); // UV.x runs backward along -Z!
+      geo.translate(0, 0, -s.len * 0.5);
+      const m1 = new THREE.Mesh(geo, flameMat);
+      m1.position.set(s.x, s.y, s.z);
+      m1.rotation.y = s.ry;
+      // Crossed vertical + horizontal ribbon for volumetric 3D fire from every camera angle!
+      const m2 = m1.clone();
+      m2.rotation.z = Math.PI * 0.42;
+      group.add(m1, m2);
+    }
+    const embers = makeCreatureEmbers({
+      count: 180, spanX: 2.5 * scale, spanY: 1.2 * scale, spanZ: 2.8 * scale,
+      colA: '#fff0a8', colB: '#ff4808', riseSpeed: 1.25, sizeMul: 24.0,
+    });
+    group.add(embers.pts);
+    updaters.push((t) => { flameMat.uniforms.uTime.value = t; embers.mat.uniforms.uTime.value = t; });
+  } else if (vfxKind === 'dragon-gold' || vfxKind === 'dragon-jade') {
+    const isJade = vfxKind === 'dragon-jade';
+    const auraMat = makeFlameShaderMat(
+      isJade ? '#e4ffff' : '#fff6c2',
+      isJade ? '#44e4f2' : '#f4b838',
+      isJade ? '#0e6678' : '#b85c0c'
+    );
+    // 2 Swirling Spirit-Cloud / Golden-Aura Ribbons flanking the Dragon's spine!
+    for (const sx of [-0.52, 0.52]) {
+      const geo = new THREE.PlaneGeometry(4.8 * scale, 0.55 * scale, 18, 4);
+      geo.rotateY(Math.PI * 0.5);
+      geo.translate(0, 0, -1.8 * scale);
+      const m = new THREE.Mesh(geo, auraMat);
+      m.position.set(sx * scale, 0.25 * scale, 1.2 * scale);
+      group.add(m);
+    }
+    const embers = makeCreatureEmbers({
+      count: isJade ? 90 : 160,
+      spanX: 1.4 * scale, spanY: 1.2 * scale, spanZ: 3.4 * scale,
+      colA: isJade ? '#b8ffff' : '#fff2b0',
+      colB: isJade ? '#2cc8dc' : '#f29c24',
+      riseSpeed: 0.9, sizeMul: isJade ? 18.0 : 22.0,
+    });
+    group.add(embers.pts);
+    updaters.push((t) => { auraMat.uniforms.uTime.value = t; embers.mat.uniforms.uTime.value = t; });
+  } else if (vfxKind === 'fox-rose') {
+    const embers = makeCreatureEmbers({
+      count: 70, spanX: 0.9 * scale, spanY: 0.7 * scale, spanZ: 1.1 * scale,
+      colA: '#fff4fa', colB: '#ff6e92', riseSpeed: 0.85, sizeMul: 16.0,
+    });
+    group.add(embers.pts);
+    updaters.push((t) => { embers.mat.uniforms.uTime.value = t; });
+  }
+  return updaters;
+}
+
 // --- 4. Blender-Sculpted GLB Mount / Companion Wrapper ---
-function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flapWings = false, swim = false, applyDragonScales = false }) {
+function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flapWings = false, swim = false, applyDragonScales = false, applyPhoenixFeathers = false, vfxKind = null }) {
   const g = new THREE.Group();
   let model = null, wingL = null, wingR = null;
+  const vfxUpdaters = vfxKind ? attachCreatureVfx(g, vfxKind, scale) : [];
 
   loadGlb(url).then((sc) => {
     sc.rotation.y = Math.PI; // Blender +Y forward -> glTF -Z -> Three.js +Z forward!
     sc.scale.setScalar(scale);
     sc.position.y = yOffset;
     const dMaps = applyDragonScales ? getDragonScaleMaps() : null;
+    const pMaps = applyPhoenixFeathers ? getPhoenixFeatherMaps() : null;
     sc.traverse((o) => {
       if (o.isMesh && o.material) {
         o.material = o.material.clone();
@@ -282,7 +532,16 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
           o.material.roughness = 0.28;
           o.material.metalness = 0.52;
           o.material.needsUpdate = true;
-        } else if (o.material.name === 'PhxCrimson' || o.material.name === 'PhxFlame' || o.material.name === 'FoxWhite') {
+        } else if (pMaps && (o.material.name === 'PhxCrimson' || o.material.name === 'PhxFlame')) {
+          if (!tint) o.material.map = pMaps.map;
+          o.material.bumpMap = pMaps.bumpMap;
+          o.material.bumpScale = 0.036;
+          o.material.roughness = 0.30;
+          o.material.metalness = 0.36;
+          o.material.emissive.set(o.material.name === 'PhxFlame' ? '#ff6814' : '#a82208');
+          o.material.emissiveIntensity = o.material.name === 'PhxFlame' ? 0.65 : 0.38;
+          o.material.needsUpdate = true;
+        } else if (o.material.name === 'FoxWhite') {
           o.material.bumpMap = getBump();
           o.material.bumpScale = 0.012;
           o.material.needsUpdate = true;
@@ -310,6 +569,7 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
   return {
     root: g,
     update(t) {
+      for (const fn of vfxUpdaters) fn(t);
       if (!model) return;
       if (swim) {
         model.position.y = yOffset + Math.sin(t * 2.4) * 0.09;
@@ -343,19 +603,19 @@ export function buildMountModel(id, isPreview = false) {
     return m;
   }
   if (id === 'than-long') {
-    // TITAN 26m COLOSSAL GOLDEN DRAGON in Open World! (normal scale in Assets turntable)
+    // TITAN 26m COLOSSAL GOLDEN DRAGON + Golden Spirit-Cloud & Spark Aura VFX!
     return buildGlbCreature('./mounts/celestial-dragon.glb', {
       scale: isPreview ? 0.72 : 3.65,
       yOffset: isPreview ? -0.44 : -1.58,
-      swim: true, applyDragonScales: true,
+      swim: true, applyDragonScales: true, vfxKind: 'dragon-gold',
     });
   }
   if (id === 'linh-phuong') {
-    // TITAN 20m WINGSPAN VERMILION FIRE PHOENIX in Open World!
+    // TITAN 20m VERMILION FIRE PHOENIX + Layered Fire-Feather PBR + Live GLSL Flame Ribbons & 180 Embers!
     return buildGlbCreature('./mounts/fire-phoenix.glb', {
       scale: isPreview ? 0.82 : 3.45,
       yOffset: isPreview ? -0.46 : -1.52,
-      flapWings: true,
+      flapWings: true, applyPhoenixFeathers: true, vfxKind: 'phoenix-fire',
     });
   }
   return null;
@@ -364,16 +624,16 @@ export function buildMountModel(id, isPreview = false) {
 export function buildCompanionModel(id, isPreview = false) {
   if (id === 'tieu-thanh-long') {
     return buildGlbCreature('./mounts/celestial-dragon.glb', {
-      scale: isPreview ? 0.24 : 0.72, yOffset: 0.0, swim: true, applyDragonScales: true,
+      scale: isPreview ? 0.24 : 0.72, yOffset: 0.0, swim: true, applyDragonScales: true, vfxKind: 'dragon-jade',
       tint: { scale: '#1a7a8e', emissive: '#38c8dc', mane: '#6ce8ff', maneEmissive: '#88f4ff' },
     });
   }
   if (id === 'cuu-vi-ho') {
-    return buildGlbCreature('./mounts/nine-tail-fox.glb', { scale: isPreview ? 0.48 : 1.05, yOffset: 0.0, swim: true });
+    return buildGlbCreature('./mounts/nine-tail-fox.glb', { scale: isPreview ? 0.48 : 1.05, yOffset: 0.0, swim: true, vfxKind: 'fox-rose' });
   }
   if (id === 'kim-o') {
     return buildGlbCreature('./mounts/fire-phoenix.glb', {
-      scale: isPreview ? 0.26 : 0.78, yOffset: 0.0, flapWings: true,
+      scale: isPreview ? 0.26 : 0.78, yOffset: 0.0, flapWings: true, applyPhoenixFeathers: true, vfxKind: 'phoenix-fire',
       tint: { scale: '#eab234', emissive: '#ffbe38' },
     });
   }
