@@ -1,0 +1,51 @@
+// Move lists for sects in group 3. Each sect has 13 combos. Names are ours (Vietnamese, original); sequences use the keys J K L U I O only.
+// Keys: J punch, K kick, L skill, U launch (air), I dash, O finisher. dmg: our balance guess, 1 (weak) .. 5 (strong).
+// vfx: the move's key in src/fx/sects/.
+
+export const MOVES_GROUP3 = {
+  'that-huyen-mon': [
+    { seq: 'J',     name: 'Thủy Châm',            dmg: 1, desc: 'Tia nước mảnh bắn thẳng vào mặt địch.', vfx: 'that-huyen-mon-j' },
+    { seq: 'K',     name: 'Thạch Cước',           dmg: 2, desc: 'Cú đá nặng, đất đá văng ra quanh chân.', vfx: 'that-huyen-mon-k' },
+    { seq: 'L',     name: 'Phong Huyền Âm',       dmg: 2, desc: 'Tiếng đàn tạo luồng gió xoáy đẩy địch lùi.', vfx: 'that-huyen-mon-l' },
+    { seq: 'JK',    name: 'Mộc Liên Đạp',         dmg: 2, desc: 'Đấm rồi đá, dây leo mọc lên quấn lấy chân địch.', vfx: 'that-huyen-mon-jk' },
+    { seq: 'JL',    name: 'Hỏa Tuyến Phóng',      dmg: 3, desc: 'Nắm đấm kèm kỹ năng, một sợi lửa chạy dọc mặt đất.', vfx: 'that-huyen-mon-jl' },
+    { seq: 'KI',    name: 'Thiết Bộ Xông',        dmg: 3, desc: 'Đá trước rồi lao tới, đất nứt như gương vỡ.', vfx: 'that-huyen-mon-ki' },
+    { seq: 'UJ',    name: 'Đàn Bay Lên',          dmg: 3, desc: 'Hất địch lên, rồi đấm khi địch đang lơ lửng, sóng âm lan ra.', vfx: 'that-huyen-mon-uj' },
+    { seq: 'UO',    name: 'Cầu Vồng Rơi',         dmg: 4, desc: 'Hất địch lên, kết thúc bằng cột sáng cầu vồng rơi xuống.', vfx: 'that-huyen-mon-uo' },
+    { seq: 'LO',    name: 'Kim Tâm Vang',         dmg: 4, desc: 'Tiếng đàn kéo kim loại từ đất thành vòng tròn quanh địch.', vfx: 'that-huyen-mon-lo' },
+    { seq: 'JJK',   name: 'Ba Nhịp Kim Sa',       dmg: 3, desc: 'Hai đòn nhẹ rồi đạp, cát kim loại bay theo.', vfx: 'that-huyen-mon-jjk' },
+    { seq: 'KLJ',   name: 'Xoay Tơ Đổi Sắc',      dmg: 4, desc: 'Ba đòn đổi nguyên tố, từ thủy sang hỏa rồi sang phong.', vfx: 'that-huyen-mon-klj' },
+    { seq: 'LJU',   name: 'Nước Lửa Hất Lên',     dmg: 4, desc: 'Kỹ năng phun nước, đấm rồi hất địch lên không trung.', vfx: 'that-huyen-mon-lju' },
+    { seq: 'IJKLO', name: 'Thất Huyền Hợp Tấu',   dmg: 5, desc: 'Lao tới, đánh, đá, kỹ năng rồi kết liễu, bảy sợi tơ cùng vang lên.', vfx: 'that-huyen-mon-ijklo' },
+  ],
+  'ma-diem-mon': [
+    { seq: 'J',     name: 'Hắc Hỏa Chạm',         dmg: 1, desc: 'Ngọn lửa đen nhỏ bám vào áo địch, âm ỉ cháy.', vfx: 'ma-diem-mon-j' },
+    { seq: 'K',     name: 'Thiêu Gót Đen',        dmg: 2, desc: 'Cú đá kéo theo vệt lửa đen bám trên chân địch.', vfx: 'ma-diem-mon-k' },
+    { seq: 'L',     name: 'Vòng Lửa Đêm',         dmg: 2, desc: 'Vòng lửa đen xoay quanh người, sáng hơn khi trời tối.', vfx: 'ma-diem-mon-l' },
+    { seq: 'JJ',    name: 'Ngọn Đuổi Bóng',       dmg: 2, desc: 'Hai đòn nhẹ để lại tàn lửa cháy chậm trên người địch.', vfx: 'ma-diem-mon-jj' },
+    { seq: 'JK',    name: 'Bám Lửa Quấn Chân',    dmg: 2, desc: 'Đấm rồi đá, lửa đen quấn chặt lấy chân địch.', vfx: 'ma-diem-mon-jk' },
+    { seq: 'KI',    name: 'Hắc Hỏa Lao',          dmg: 3, desc: 'Đá rồi lao tới, để lại vệt lửa đen trên mặt đất.', vfx: 'ma-diem-mon-ki' },
+    { seq: 'LI',    name: 'Lửa Theo Bước',        dmg: 3, desc: 'Tung kỹ năng rồi lướt tới, ngọn lửa lan theo bước chân.', vfx: 'ma-diem-mon-li' },
+    { seq: 'UJ',    name: 'Thiêu Trên Không',     dmg: 3, desc: 'Hất địch lên rồi đấm, lửa đen cháy quanh địch đang lơ lửng.', vfx: 'ma-diem-mon-uj' },
+    { seq: 'UO',    name: 'Nguyệt Tàn Thiêu',     dmg: 4, desc: 'Hất địch lên, kết thúc bằng cột lửa đen rơi xuống.', vfx: 'ma-diem-mon-uo' },
+    { seq: 'JJK',   name: 'Ba Nhịp Tàn Than',     dmg: 3, desc: 'Hai đòn nhẹ rồi đá, than lửa vỡ bay ra tứ phía.', vfx: 'ma-diem-mon-jjk' },
+    { seq: 'JLK',   name: 'Lan Hỏa Vòng',         dmg: 4, desc: 'Đấm, kỹ năng tạo vòng lửa, đá đẩy địch vào giữa vòng.', vfx: 'ma-diem-mon-jlk' },
+    { seq: 'LLO',   name: 'Đêm Cháy Liên Hoàn',   dmg: 4, desc: 'Hai lần kỹ năng rồi kết liễu, lửa lan khắp vùng.', vfx: 'ma-diem-mon-llo' },
+    { seq: 'JKLO',  name: 'Trăng Đen Thiêu Tận',  dmg: 5, desc: 'Bốn đòn nối tiếp, lửa đen bùng lên như vầng trăng đen rơi xuống.', vfx: 'ma-diem-mon-jklo' },
+  ],
+  'thien-sat-tong': [
+    { seq: 'J',     name: 'Điểm Sát',             dmg: 1, desc: 'Một nhát kiếm ngắn đâm đúng yếu huyệt, máu bắn ra.', vfx: 'thien-sat-tong-j' },
+    { seq: 'K',     name: 'Phá Xương Cước',       dmg: 2, desc: 'Cú đá làm xương địch gãy, một tiếng rắc vang lên.', vfx: 'thien-sat-tong-k' },
+    { seq: 'L',     name: 'Tinh Trảm Đơn',        dmg: 2, desc: 'Một vệt sao sáng hình ngôi sao năm cánh vụt qua.', vfx: 'thien-sat-tong-l' },
+    { seq: 'JJ',    name: 'Hai Nhát Chí Mạng',    dmg: 3, desc: 'Hai nhát kiếm nhanh đâm liền, khe hở nào cũng bị trúng.', vfx: 'thien-sat-tong-jj' },
+    { seq: 'JK',    name: 'Đạp Kích Tử Huyệt',    dmg: 2, desc: 'Đâm rồi đạp, địch ngã dưới chân, vết thương rỉ máu.', vfx: 'thien-sat-tong-jk' },
+    { seq: 'KI',    name: 'Xuyên Tâm Lao',        dmg: 3, desc: 'Đá rồi lao tới, mũi kiếm đâm xuyên qua ngực địch.', vfx: 'thien-sat-tong-ki' },
+    { seq: 'LI',    name: 'Sao Băng Xuyên Thể',   dmg: 3, desc: 'Vệt sao băng lướt qua, xuyên thẳng qua thân địch.', vfx: 'thien-sat-tong-li' },
+    { seq: 'UJ',    name: 'Giáng Mệnh Từ Trên',   dmg: 3, desc: 'Hất địch lên, rồi tung đấm từ trên cao giáng xuống.', vfx: 'thien-sat-tong-uj' },
+    { seq: 'UO',    name: 'Tinh Vẫn Nghiền',      dmg: 4, desc: 'Hất địch lên, kết liễu bằng mưa sao rơi như thiên thạch.', vfx: 'thien-sat-tong-uo' },
+    { seq: 'JJK',   name: 'Ba Nhát Đoạt Mạng',    dmg: 4, desc: 'Hai nhát liên tiếp rồi đá, máu phun thành hình ngôi sao.', vfx: 'thien-sat-tong-jjk' },
+    { seq: 'KLJ',   name: 'Điểm Huyệt Xoay Vòng', dmg: 4, desc: 'Đá, chiêu sao, rồi đấm, các điểm huyệt bị đâm thấu xương.', vfx: 'thien-sat-tong-klj' },
+    { seq: 'LJO',   name: 'Tinh Quang Đoạt Mệnh', dmg: 4, desc: 'Một vệt sao quét ngang, cú đấm trúng chỗ, nhát chém cuối kết liễu.', vfx: 'thien-sat-tong-ljo' },
+    { seq: 'IJLKO', name: 'Một Đường Tuyệt Mệnh', dmg: 5, desc: 'Lao tới đánh liên hoàn, sao rơi đâm mạnh rồi kết liễu.', vfx: 'thien-sat-tong-ijlko' },
+  ],
+};

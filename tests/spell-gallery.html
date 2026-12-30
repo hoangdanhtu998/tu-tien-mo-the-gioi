@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Võ điển · Nghịch Thiên Tu Tiên</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#0a1517;color:#e9e5d7;font:15px/1.55 'Segoe UI',sans-serif}
+body{margin:auto;max-width:1460px;padding:clamp(14px,3vw,44px);background:radial-gradient(ellipse 85% 50% at 65% 2%,#18403e,transparent)}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
+a{color:#ebcc8c;text-underline-offset:4px}header{border-bottom:1px solid #355357;padding-bottom:18px;margin-bottom:20px}
+small,b,label{color:#a0cfc4}small{letter-spacing:.16em}h1,h2{font:500 clamp(25px,3vw,40px)/1.24 Georgia,serif;margin:5px 0}h2{font-size:clamp(24px,2.3vw,36px);color:#fff3d4}
+select,input,button{color:inherit;background:#112427;border:1px solid #40595a;border-radius:5px;padding:9px 12px;font:inherit;min-width:0;min-height:44px}
+select,button{cursor:pointer}button:hover,button[aria-pressed=true]{color:#162224;background:#ebcc8c;border-color:#ebcc8c}
+nav{margin:15px 0}nav select,nav input{flex:1 1 195px;width:100%}
+article{margin-top:22px}#counter{font-variant-numeric:tabular-nums}img{width:100%;display:block;background:#0d191e;aspect-ratio:1376/480}
+figure{margin:16px 0;border:1px solid #405454}figcaption{background:#101f21;padding:9px 14px;color:#bfd6cc;font-size:14px}
+#stats{display:flex;gap:15px 32px;flex-wrap:wrap;color:#a0cfc4}strong{font-variant-numeric:tabular-nums;font-size:19px;color:#ffe2a8}
+code{color:#95c0b6;overflow-wrap:anywhere}#weak{background:#18282a;border-left:2px solid #d4b46c;padding:10px 16px}
+footer{border-top:1px solid #284344;font-size:14px;color:#9ebbb6;padding-top:12px}
+#frames{display:grid;grid-template-columns:repeat(8,1fr);font-size:14px;text-align:center;gap:4px;color:#9ebbb6}#frames div{padding:6px 0;border-bottom:2px solid #38615a;background:#15292b}#frames strong{display:block;font-size:16px}
+@media(max-width:730px){#frames{grid-template-columns:repeat(4,1fr)}figure{overflow:auto}img{min-width:700px}figcaption{position:sticky;left:0}nav{gap:6px}nav select,nav input{flex-basis:100%}#stats{gap:8px 18px}}
+</style>
+<header><div><small>NGHỊCH THIÊN TU TIÊN</small><h1>Võ điển</h1><b id="count"></b></div>
+<div><a href="../video/chiêu-thức.mp4">Xem 7 chiêu trong mưa</a>　<a href="bao-cao.md">Báo cáo</a></div></header>
+<nav aria-label="Tra cứu"><select id="school" aria-label="Môn phái"><option value="">Tất cả môn phái</option></select>
+<input id="search" type="search" aria-label="Tìm chiêu" placeholder="Tìm theo tên, phím hoặc vfx">
+<select id="move" aria-label="Chiêu thức"></select><button id="prev" aria-label="Chiêu trước">←</button>
+<span id="counter"></span><button id="next" aria-label="Chiêu sau">→</button></nav>
+<p id="none" hidden>Không có chiêu phù hợp. Hãy xóa từ khóa hoặc đổi môn phái.</p>
+<article>
+<div class="row"><div><b id="sect"></b><h2 id="heading" aria-live="polite"></h2><code id="code"></code></div>
+<div><button id="desktop">Desktop</button> <button id="touch">Cảm ứng giả lập</button></div></div>
+<figure><a id="open" target="_blank" rel="noopener"><img id="image" alt="Tám khung chiêu thức"></a>
+<figcaption>Đọc từ trái qua phải, hàng trên trước. Chạm ảnh để xem kích thước gốc.</figcaption></figure>
+<div id="stats"></div>
+<p id="timing"></p>
+<div id="frames"></div>
+<p id="weak"></p>
+<footer><a id="source">Mã theo môn</a> · <a id="json">Dữ liệu đo</a> · <a id="review">Xem cả môn</a>
+<span>Edge · Đồ họa thấp · Trời quang · Số cộng là draw call tăng thêm ở từng mốc · Chưa đo FPS điện thoại thật</span></footer>
+</article>
+<script>
+const all=/*DATA*/[];
+const el=id=>document.getElementById(id);
+const school=el('school'), move=el('move'), search=el('search');
+let rows=[], mode='desktop';
+el('count').textContent=all.length+' chiêu thức  ·  '+new Set(all.map(r=>r.id)).size+' môn phái';
+for(const [key,name] of new Map(all.map(r=>[r.id,r.school])))school.add(new Option(name,key));
+const simplify=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
+function filter(){
+  const term=simplify(search.value.trim());
+  rows=all.filter(r=>(!school.value||school.value===r.id)&&simplify([r.name,r.seq,r.vfx,r.school].join(' ')).includes(term));
+  move.replaceChildren(...rows.map(r=>new Option(r.seq+' · '+r.name,r.vfx)));
+  const vfx=location.hash.slice(1);
+  if(rows.some(r=>r.vfx===vfx))move.value=vfx;
+  show();
+}
+function show(){
+  const r=rows[move.selectedIndex];
+  el('none').hidden=!!r;document.querySelector('article').hidden=!r;
+  el('counter').textContent=(move.selectedIndex+1)+' / '+rows.length;
+  el('next').disabled=el('prev').disabled=!r;
+  if(!r)return;
+  el('sect').textContent=r.school+'   /   '+r.seq;
+  el('heading').textContent=r.name;
+  el('code').textContent=r.vfx+'  ·  '+r.form;
+  ['desktop','touch'].forEach(k=>el(k).setAttribute('aria-pressed',String(k===mode)));
+  el('image').alt=r.name+' · tám khung '+mode;
+  el('image').src=el('open').href=mode+'/'+r.vfx+'.png';
+  const [build,lock,hit,cool,end]=r.times;
+  el('stats').innerHTML='<span>Đỉnh đã đo <strong>+'+Math.max(...r[mode])+'</strong> / '+(mode==='desktop'?45:20)+'</span><span>Giữ thế <strong>'+r.hold+' ms</strong></span><span>Va chạm <strong>'+hit+' ms</strong></span><span>Kết thúc <strong>'+end+' ms</strong></span>';
+  el('timing').textContent='Tụ khí 0–'+build+' ms　→　Báo trước đến '+lock+' ms　→　Giữ thế đến '+hit+' ms　→　Đánh và lan sóng　→　Tàn từ '+cool+' ms';
+  el('frames').innerHTML=r.ages.map((t,i)=>'<div>'+t+' ms<strong>+'+r[mode][i]+'</strong></div>').join('');
+  el('weak').textContent=r.weak;
+  el('source').href='../../src/fx/sects/'+r.id+'.js';
+  el('json').href=mode+'/'+r.id+'.json';
+  el('review').href='desktop/'+r.id+'-review.jpg';
+  if(location.hash!=='#'+r.vfx)location.replace('#'+r.vfx);
+}
+function step(d){if(rows.length){move.selectedIndex=(move.selectedIndex+d+rows.length)%rows.length;show();}}
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);
+for(const k of ['desktop','touch'])el(k).onclick=()=>{mode=k;show();};
+move.onchange=show;school.onchange=filter;search.oninput=filter;
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input'))return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1);
+});
+filter();
+</script>
+</html>

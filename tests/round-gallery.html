@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đài Vọng Nguyệt · Đối chiếu ba lượt sửa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b151a;color:#e6ece8;font:16px/1.55 'Segoe UI',sans-serif}
+main{max-width:1160px;padding:32px clamp(14px,4vw,52px) 64px;margin:auto}
+h1,h2{font-family:Georgia,serif;line-height:1.23;font-weight:500;color:#f6e1b7}
+h1{font-size:clamp(34px,5vw,64px);margin:6px 0 15px}h2{font-size:28px;margin:32px 0 12px}
+small,.cap{color:#91baa9;font-size:13px;letter-spacing:.09em}p{margin:.5em 0 1em;color:#bed0d1}a{color:#efc78f;text-underline-offset:4px}
+nav,.toolbar{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:16px 0}
+nav a:first-child,select{background:#143138;border:1px solid #628381;border-radius:5px;padding:10px 16px;color:#f9e3c2;text-decoration:none;font:inherit}
+img,video{width:100%;display:block;border-radius:5px}video{background:black;max-height:590px}
+#duo{--v:43%;position:relative;overflow:hidden;border-radius:5px}#duo .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--v)) 0 0)}
+#duo i{position:absolute;top:0;bottom:0;left:var(--v);width:2px;background:#fff1c2;box-shadow:0 0 10px #030609}
+#duo i:after{content:'↔';font:24px/38px Georgia;position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff1c2;color:#122025;text-align:center;width:38px;border-radius:50%}
+#duo input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.001;cursor:ew-resize}
+#duo:focus-within{outline:2px solid #fbc987}.duolabel{display:flex;justify-content:space-between;font-size:13px;color:#b1cdc3;margin-bottom:5px}
+.pics,.stats,.pair{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}figure{margin:0}figcaption{font-size:14px;color:#b6c6c4;margin:.4em 0}
+.stats{grid-template-columns:repeat(auto-fit,minmax(172px,1fr));margin:16px 0;background:#10262b;padding:16px;border-top:1px solid #325156}
+strong{display:block;font:27px Georgia,serif;color:#f9dcaf}section{border-top:1px solid #354548;margin-top:30px}
+summary{cursor:pointer;color:#efcf9d;padding:10px 0}li{margin:.45rem 0}
+table{width:100%;border-collapse:collapse;text-align:right}th,td{padding:9px;border-bottom:1px solid #324447}th:first-child,td:first-child{text-align:left}th{color:#f2d5a7}
+@media(max-width:730px){main{padding-top:20px}.pair,.pics{grid-template-columns:1fr}table{font-size:13px}th,td{padding:5px 3px}}
+</style>
+<main>
+<small>NGHỊCH THIÊN TU TIÊN　 /　 BA LƯỢT CHỈNH</small>
+<h1>Đài Vọng Nguyệt</h1>
+<p>Kéo đường phân cách để xem giáp của Nham vệ, bờm Hỏa lang, cánh Linh dực và mái điện phía xa.</p>
+<div class="duolabel"><span>Trước</span><span>Sau</span></div>
+<div id="duo"><img src="../arena/desktop-ready.jpg" alt="Sân mới"><img class="old" src="before/desktop-ready.jpg" alt="Sân ban đầu"><i></i><input type="range" value="43" aria-label="Phần trăm hiện ảnh sân cũ"></div>
+<nav><a href="http://127.0.0.1:5173/?arena=1&p=tho&q=low">Vào sân cấu hình thấp</a><a href="#moves">So các chiêu</a><a href="../spells/index.html">Võ điển</a><a href="../video/dau-truong.mp4">Phim 7 chiêu</a></nav>
+<div class="pics">
+<figure><a href="pass3/medium-guard.jpg"><img src="pass3/medium-guard.jpg" alt="Nham vệ"></a><figcaption>Nham vệ · Giáp nhiều lớp và sừng cong</figcaption></figure>
+<figure><a href="pass3/medium-wolf.jpg"><img src="pass3/medium-wolf.jpg" alt="Hỏa lang"></a><figcaption>Hỏa lang · Cổ, bờm, khuỷu chân và đuôi</figcaption></figure>
+<figure><a href="pass3/medium-crane.jpg"><img src="pass3/medium-crane.jpg" alt="Linh dực"></a><figcaption>Linh dực · Cánh hạc ba lớp</figcaption></figure>
+<figure><a href="pass3/medium-hall.jpg"><img src="pass3/medium-hall.jpg" alt="Điện bát giác"></a><figcaption>Điện bát giác · Mái cong, rui, đèn treo</figcaption></figure>
+</div>
+<h2>Va chạm trong trận</h2>
+<video controls preload="none" playsinline poster="../arena/film-0-30.jpg" src="../video/dau-truong.mp4"></video>
+<p>Video ghi theo bước thời gian cố định ở 30 hình/giây. Quan sát thời điểm quái rời đất, rơi, nảy và lấy lại thăng bằng. Bảng tốc độ bên dưới đo riêng khi chơi trực tiếp.</p>
+<div class="stats" id="distances"></div>
+<section id="moves"><h2>Đối chiếu chiêu theo môn</h2>
+<p id="info"></p>
+<div class="toolbar"><label for="sect">Môn phái</label><select id="sect"></select><span id="count"></span></div>
+<div class="pair"><figure><figcaption>Trước</figcaption><a id="oldlink"><img id="old" alt="Bảng chiêu trước"></a></figure>
+<figure><figcaption>Sau</figcaption><a id="newlink"><img id="new" alt="Bảng chiêu sau"></a></figure></div>
+<p>Mỗi hàng là một tổ hợp phím. Tám khung theo thứ tự thời gian. Bấm ảnh để xem lớn.</p>
+<details><summary>Chiêu đổi hình chính trong môn đang chọn</summary><ul id="names"></ul></details></section>
+<section><h2>Hiệu năng và giới hạn</h2>
+<p id="tri"></p>
+<table><thead><tr><th>Chế độ</th><th>FPS TB</th><th>P95 (ms)</th><th>Khung &gt;33,4 ms</th></tr></thead><tbody></tbody></table>
+<p>Đo trong Edge trên RTX 3060 Ti, 10 đòn dưới mưa. 95% khung có thời gian không vượt giá trị P95. Hai bài giả lập vẫn dùng GPU máy tính. Chưa đo trên điện thoại thật hoặc GPU tích hợp yếu.</p>
+<p>Vẫn có khung chậm khi giới hạn CPU. Bóng chân và lớp lông dùng mô phỏng giản lược. Va chạm tính theo vùng đòn. Cờ và lá theo sóng gió, chưa có phá hủy công trình. Một số chiêu cùng môn còn chung màu và động tác.</p>
+<nav><a href="bao-cao.md">Nhật ký đã làm và chưa làm</a><a href="../arena/bao-cao.md">Sát thương từng chiêu</a><a href="../spells/bao-cao.md">Ảnh và số đo VFX</a></nav>
+</section></main>
+<script>
+const d=/*REPORT*/null;
+const get=s=>document.querySelector(s),fmt=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:2});
+get('#duo input').oninput=e=>get('#duo').style.setProperty('--v',e.target.value+'%');
+const school=get('#sect');
+for(const s of d.classes)school.add(new Option(s.name,s.id));
+school.value='ma-diem-mon';
+function select(){
+ const s=d.classes.find(s=>s.id===school.value);
+ for(const [id,url] of [['old','before/'],['new','../spells/desktop/']]){
+   get('#'+id).src=get('#'+id+'link').href=url+s.id+'-review.jpg';
+ }
+ get('#count').textContent=s.changed.length+' / '+s.count+' chiêu đổi hình chính';
+ get('#names').replaceChildren(...s.changed.map(m=>{
+  const li=document.createElement('li'),a=document.createElement('a');
+  a.href='../spells/desktop/'+m.vfx+'.png';a.textContent=m.seq+' · '+m.name;li.append(a,' · '+m.motion);
+  return li;
+ }));
+}
+school.onchange=select;select();
+get('#info').textContent=d.count+' chiêu đổi hình chính. Khi loại các cặp có hố đen, số cặp trùng từ 70% diện tích bóng giảm từ '+d.before.pairs+' xuống '+d.after.pairs+'. Phép thử ghép hai góc nhìn khi chiêu mở hết. Tư thế, màu và chuyển động vẫn có thể giống nhau.';
+get('#tri').textContent='Cùng bố cục cảm ứng khi đứng yên, số tam giác giảm từ '+fmt(d.originalTris)+' xuống '+fmt(d.currentTris)+'. Trời quang dùng '+d.idle+' lần vẽ. Thử riêng mỗi chiêu tăng tối đa '+d.peak+' lần vẽ.';
+for(const [s,x] of [['Trượt trên đá khô',d.physics.slide.x],['Trượt trên đá ướt',d.physics.wet.x],['Đỉnh bật · khối lượng 0,88',d.physics.light.apex],['Đỉnh bật · khối lượng 1,22',d.physics.heavy.apex]]){
+ const cell=document.createElement('div'),n=document.createElement('strong');n.textContent=fmt(x)+' m';cell.append(n,s);get('#distances').append(cell);
+}
+for(const s of d.perf){
+ const row=get('tbody').insertRow();
+ for(const cell of [{desktop:'Vừa',low:'Thấp',touch:'Cảm ứng giả lập',cpu4:'CPU chậm 4×'}[s.mode],fmt(s.fps),fmt(s.p95),s.over33+' / '+s.frames])row.insertCell().textContent=cell;
+}
+</script>
+</html>

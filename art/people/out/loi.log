@@ -1,0 +1,4 @@
+C:\Users\hoang\Documents\tu-tien-mo-the-gioi\art\people\kit.py:20: RuntimeWarning: divide by zero encountered in divide
+  t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+RESULT {"id": "loi", "px_per_m": 323, "shade_s": 1.6, "paint_s": 8.8, "full": 12382, "lite": 3876, "soft": 56, "kinds": ["skirt", "hair", "lock", "lock", "tail", "cape"], "kB": 546}

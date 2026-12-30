@@ -1,0 +1,176 @@
+{
+  "status": "draft",
+  "approved": false,
+  "howToRead": {"stage": "Each entry is the breakthrough INTO that stage: its cost, its chance, and what the player has afterwards. Stage 1 of a realm is the great breakthrough.", "cost.tuVi": "cultivation gathered since the last breakthrough", "cost.linhThao": "spirit herbs", "cost.vatDan": "one special thing, found at one place (id from src/world/place-list.js) between two hours of the game day", "chance": "percent, first try", "after.tuViPerMinute": "while meditating", "after.runSpeed": "metres per second", "after.senseRadius": "metres, 0 = not yet", "after.awayHours": "longest absence that still counts, in real hours", "after.awayPercent": "share of the meditating rate while away", "after.walkPercent": "share of the meditating rate while walking", "unlock.needs": {"numbers": "rules and numbers only, no new art or movement", "new": "new movement, pose or system", "vfx": "new effect, made with TsubuNova", "area": "needs land beyond this valley", "online": "needs the online part, not approved yet"}},
+  "start": {
+    "tuViPerMinute": 100,
+    "runSpeed": 4.6,
+    "senseRadius": 0,
+    "awayHours": 0,
+    "awayPercent": 0,
+    "walkPercent": 0
+  },
+  "failure": {
+    "loseTuViPercent": 30,
+    "loseLinhThao": true,
+    "loseVatDan": false,
+    "loseStage": false,
+    "chanceBonusPerFailure": 10,
+    "chanceMax": 100
+  },
+  "realms": [
+    {
+      "realm": 1,
+      "name": "[TEXT]",
+      "suggestedName": "Luyện Khí",
+      "idea": "Phàm nhân học cách cảm nhận linh khí.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 100, "linhThao": 0}, "chance": 100, "after": {"tuViPerMinute": 100, "runSpeed": 4.6, "senseRadius": 0, "awayHours": 2, "awayPercent": 50, "walkPercent": 0}, "unlock": {"text": "Thiền để tích tu vi, kể cả khi đã rời game", "needs": "numbers"}},
+        {"stage": 2, "cost": {"tuVi": 200, "linhThao": 2}, "chance": 100, "after": {"tuViPerMinute": 105, "runSpeed": 4.7, "senseRadius": 0, "awayHours": 2, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 3, "cost": {"tuVi": 320, "linhThao": 3}, "chance": 100, "after": {"tuViPerMinute": 110, "runSpeed": 4.8, "senseRadius": 0, "awayHours": 2, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 4, "cost": {"tuVi": 440, "linhThao": 3}, "chance": 100, "after": {"tuViPerMinute": 116, "runSpeed": 4.8, "senseRadius": 15, "awayHours": 2, "awayPercent": 50, "walkPercent": 0}, "unlock": {"text": "Thần thức: linh thảo ở gần tự sáng lên", "needs": "vfx"}},
+        {"stage": 5, "cost": {"tuVi": 700, "linhThao": 3}, "chance": 100, "after": {"tuViPerMinute": 122, "runSpeed": 4.8, "senseRadius": 15, "awayHours": 3, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 6, "cost": {"tuVi": 980, "linhThao": 4}, "chance": 100, "after": {"tuViPerMinute": 128, "runSpeed": 4.9, "senseRadius": 15, "awayHours": 3, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 7, "cost": {"tuVi": 1300, "linhThao": 4}, "chance": 98, "after": {"tuViPerMinute": 134, "runSpeed": 4.9, "senseRadius": 15, "awayHours": 3, "awayPercent": 50, "walkPercent": 0}, "unlock": {"text": "Ngồi thiền được trên mọi bãi đất phẳng, không cần chỗ ngồi", "needs": "numbers"}},
+        {"stage": 8, "cost": {"tuVi": 1600, "linhThao": 4}, "chance": 96, "after": {"tuViPerMinute": 141, "runSpeed": 4.9, "senseRadius": 20, "awayHours": 3, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 9, "cost": {"tuVi": 2000, "linhThao": 5}, "chance": 94, "after": {"tuViPerMinute": 148, "runSpeed": 4.9, "senseRadius": 20, "awayHours": 4, "awayPercent": 50, "walkPercent": 0}}
+      ]
+    },
+    {
+      "realm": 2,
+      "name": "[TEXT]",
+      "suggestedName": "Trúc Cơ",
+      "idea": "Thân thể nhẹ đi, đường đi ngắn lại.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 5000, "linhThao": 20, "vatDan": {"name": "[TEXT]", "plain": "Sương sớm đọng trên trận tụ linh", "place": "array", "hours": [5, 7]}}, "chance": 85, "after": {"tuViPerMinute": 207, "runSpeed": 4.9, "senseRadius": 20, "awayHours": 4, "awayPercent": 50, "walkPercent": 0}, "unlock": {"text": "Khinh thân: nhảy qua hàng rào và rãnh nước", "needs": "new"}},
+        {"stage": 2, "cost": {"tuVi": 2800, "linhThao": 4}, "chance": 97, "after": {"tuViPerMinute": 217, "runSpeed": 5.0, "senseRadius": 20, "awayHours": 4, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 3, "cost": {"tuVi": 3200, "linhThao": 5}, "chance": 96, "after": {"tuViPerMinute": 228, "runSpeed": 5.0, "senseRadius": 25, "awayHours": 4, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 4, "cost": {"tuVi": 3700, "linhThao": 5}, "chance": 95, "after": {"tuViPerMinute": 239, "runSpeed": 5.0, "senseRadius": 25, "awayHours": 4, "awayPercent": 50, "walkPercent": 0}, "unlock": {"text": "Bước lên được bậc cao 0,8 m, thay vì 0,46 m", "needs": "numbers"}},
+        {"stage": 5, "cost": {"tuVi": 4200, "linhThao": 5}, "chance": 94, "after": {"tuViPerMinute": 251, "runSpeed": 5.0, "senseRadius": 25, "awayHours": 5, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 6, "cost": {"tuVi": 4800, "linhThao": 6}, "chance": 93, "after": {"tuViPerMinute": 264, "runSpeed": 5.1, "senseRadius": 25, "awayHours": 5, "awayPercent": 50, "walkPercent": 0}},
+        {"stage": 7, "cost": {"tuVi": 5400, "linhThao": 6}, "chance": 92, "after": {"tuViPerMinute": 277, "runSpeed": 5.1, "senseRadius": 25, "awayHours": 5, "awayPercent": 50, "walkPercent": 20}, "unlock": {"text": "Vừa đi vừa tích tu vi, bằng 20% lúc thiền", "needs": "numbers"}},
+        {"stage": 8, "cost": {"tuVi": 6000, "linhThao": 6}, "chance": 91, "after": {"tuViPerMinute": 291, "runSpeed": 5.1, "senseRadius": 30, "awayHours": 5, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 9, "cost": {"tuVi": 6700, "linhThao": 7}, "chance": 90, "after": {"tuViPerMinute": 306, "runSpeed": 5.1, "senseRadius": 30, "awayHours": 6, "awayPercent": 50, "walkPercent": 20}}
+      ]
+    },
+    {
+      "realm": 3,
+      "name": "[TEXT]",
+      "suggestedName": "Kim Đan",
+      "idea": "Nước và đêm không còn cản bước.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 24000, "linhThao": 30, "vatDan": {"name": "[TEXT]", "plain": "Nhựa thông lấy ở đình ngắm cảnh lúc hoàng hôn", "place": "pavilion", "hours": [17, 19]}}, "chance": 75, "after": {"tuViPerMinute": 428, "runSpeed": 5.1, "senseRadius": 30, "awayHours": 6, "awayPercent": 50, "walkPercent": 20}, "unlock": {"text": "Đạp nước: đi được trên mặt sông", "needs": "vfx"}},
+        {"stage": 2, "cost": {"tuVi": 14000, "linhThao": 6}, "chance": 94, "after": {"tuViPerMinute": 449, "runSpeed": 5.2, "senseRadius": 30, "awayHours": 6, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 3, "cost": {"tuVi": 16000, "linhThao": 7}, "chance": 93, "after": {"tuViPerMinute": 472, "runSpeed": 5.2, "senseRadius": 40, "awayHours": 6, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 4, "cost": {"tuVi": 18000, "linhThao": 7}, "chance": 92, "after": {"tuViPerMinute": 495, "runSpeed": 5.2, "senseRadius": 40, "awayHours": 6, "awayPercent": 50, "walkPercent": 20}, "unlock": {"text": "Dạ nhãn: nhìn rõ hơn vào ban đêm", "needs": "numbers"}},
+        {"stage": 5, "cost": {"tuVi": 20000, "linhThao": 7}, "chance": 91, "after": {"tuViPerMinute": 520, "runSpeed": 5.2, "senseRadius": 40, "awayHours": 7, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 6, "cost": {"tuVi": 23000, "linhThao": 8}, "chance": 90, "after": {"tuViPerMinute": 546, "runSpeed": 5.3, "senseRadius": 40, "awayHours": 7, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 7, "cost": {"tuVi": 26000, "linhThao": 8}, "chance": 89, "after": {"tuViPerMinute": 573, "runSpeed": 5.3, "senseRadius": 40, "awayHours": 7, "awayPercent": 50, "walkPercent": 20}, "unlock": {"text": "Đặt một dấu ấn rồi trở về đó, mỗi ngày trong game một lần", "needs": "vfx"}},
+        {"stage": 8, "cost": {"tuVi": 29000, "linhThao": 8}, "chance": 88, "after": {"tuViPerMinute": 602, "runSpeed": 5.3, "senseRadius": 50, "awayHours": 7, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 9, "cost": {"tuVi": 32000, "linhThao": 9}, "chance": 87, "after": {"tuViPerMinute": 632, "runSpeed": 5.3, "senseRadius": 50, "awayHours": 8, "awayPercent": 50, "walkPercent": 20}}
+      ]
+    },
+    {
+      "realm": 4,
+      "name": "[TEXT]",
+      "suggestedName": "Nguyên Anh",
+      "idea": "Lần đầu rời mặt đất.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 110000, "linhThao": 40, "vatDan": {"name": "[TEXT]", "plain": "Ngọc sông câu được ban đêm ở bến đò", "place": "landing", "hours": [20, 24]}}, "chance": 66, "after": {"tuViPerMinute": 885, "runSpeed": 5.3, "senseRadius": 50, "awayHours": 8, "awayPercent": 50, "walkPercent": 20}, "unlock": {"text": "Ngự kiếm bay thấp, cao tối đa 8 m", "needs": "new"}},
+        {"stage": 2, "cost": {"tuVi": 60000, "linhThao": 8}, "chance": 91, "after": {"tuViPerMinute": 929, "runSpeed": 5.4, "senseRadius": 50, "awayHours": 8, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 3, "cost": {"tuVi": 69000, "linhThao": 9}, "chance": 90, "after": {"tuViPerMinute": 976, "runSpeed": 5.4, "senseRadius": 60, "awayHours": 8, "awayPercent": 50, "walkPercent": 20}},
+        {"stage": 4, "cost": {"tuVi": 79000, "linhThao": 9}, "chance": 89, "after": {"tuViPerMinute": 1020, "runSpeed": 5.4, "senseRadius": 60, "awayHours": 8, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Bế quan: rời game vẫn tích được 75% tốc độ thiền, thay vì 50%", "needs": "numbers"}},
+        {"stage": 5, "cost": {"tuVi": 90000, "linhThao": 9}, "chance": 88, "after": {"tuViPerMinute": 1080, "runSpeed": 5.4, "senseRadius": 60, "awayHours": 9, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 6, "cost": {"tuVi": 100000, "linhThao": 10}, "chance": 87, "after": {"tuViPerMinute": 1130, "runSpeed": 5.5, "senseRadius": 60, "awayHours": 9, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 7, "cost": {"tuVi": 110000, "linhThao": 10}, "chance": 86, "after": {"tuViPerMinute": 1190, "runSpeed": 5.5, "senseRadius": 60, "awayHours": 9, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Xuất thần: camera rời thân, tự do ngắm cảnh trong tầm thần thức", "needs": "new"}},
+        {"stage": 8, "cost": {"tuVi": 130000, "linhThao": 10}, "chance": 85, "after": {"tuViPerMinute": 1250, "runSpeed": 5.5, "senseRadius": 75, "awayHours": 9, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 9, "cost": {"tuVi": 140000, "linhThao": 11}, "chance": 84, "after": {"tuViPerMinute": 1310, "runSpeed": 5.5, "senseRadius": 75, "awayHours": 10, "awayPercent": 75, "walkPercent": 20}}
+      ]
+    },
+    {
+      "realm": 5,
+      "name": "[TEXT]",
+      "suggestedName": "Hóa Thần",
+      "idea": "Bay cao, bắt đầu chạm vào trời mây.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 410000, "linhThao": 50, "vatDan": {"name": "[TEXT]", "plain": "Tủy đá rỉ ra trong động phủ lúc nửa đêm", "place": "cave", "hours": [23, 1]}}, "chance": 58, "after": {"tuViPerMinute": 1830, "runSpeed": 5.5, "senseRadius": 75, "awayHours": 10, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Ngự kiếm bay cao tới 60 m", "needs": "new"}},
+        {"stage": 2, "cost": {"tuVi": 230000, "linhThao": 10}, "chance": 88, "after": {"tuViPerMinute": 1920, "runSpeed": 5.6, "senseRadius": 75, "awayHours": 10, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 3, "cost": {"tuVi": 270000, "linhThao": 11}, "chance": 87, "after": {"tuViPerMinute": 2020, "runSpeed": 5.6, "senseRadius": 95, "awayHours": 10, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 4, "cost": {"tuVi": 310000, "linhThao": 11}, "chance": 86, "after": {"tuViPerMinute": 2120, "runSpeed": 5.6, "senseRadius": 95, "awayHours": 10, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Gọi sương hoặc làm tan sương quanh mình", "needs": "new"}},
+        {"stage": 5, "cost": {"tuVi": 350000, "linhThao": 11}, "chance": 85, "after": {"tuViPerMinute": 2220, "runSpeed": 5.6, "senseRadius": 95, "awayHours": 11, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 6, "cost": {"tuVi": 390000, "linhThao": 12}, "chance": 84, "after": {"tuViPerMinute": 2340, "runSpeed": 5.7, "senseRadius": 95, "awayHours": 11, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 7, "cost": {"tuVi": 440000, "linhThao": 12}, "chance": 83, "after": {"tuViPerMinute": 2450, "runSpeed": 5.7, "senseRadius": 95, "awayHours": 11, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Có luống linh thảo riêng trong vườn", "needs": "new"}},
+        {"stage": 8, "cost": {"tuVi": 500000, "linhThao": 12}, "chance": 82, "after": {"tuViPerMinute": 2580, "runSpeed": 5.7, "senseRadius": 120, "awayHours": 11, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 9, "cost": {"tuVi": 550000, "linhThao": 13}, "chance": 81, "after": {"tuViPerMinute": 2700, "runSpeed": 5.7, "senseRadius": 120, "awayHours": 12, "awayPercent": 75, "walkPercent": 20}}
+      ]
+    },
+    {
+      "realm": 6,
+      "name": "[TEXT]",
+      "suggestedName": "Luyện Hư",
+      "idea": "Khoảng cách trong thung lũng không còn nghĩa lý.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 1500000, "linhThao": 60, "vatDan": {"name": "[TEXT]", "plain": "Lá trà cổ, quán trà chỉ bán lúc sáng sớm", "place": "tea", "hours": [5, 8]}}, "chance": 50, "after": {"tuViPerMinute": 3790, "runSpeed": 5.7, "senseRadius": 120, "awayHours": 12, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Na di: tới ngay một địa điểm đã từng ghé", "needs": "vfx"}},
+        {"stage": 2, "cost": {"tuVi": 820000, "linhThao": 12}, "chance": 85, "after": {"tuViPerMinute": 3980, "runSpeed": 5.8, "senseRadius": 120, "awayHours": 12, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 3, "cost": {"tuVi": 950000, "linhThao": 13}, "chance": 84, "after": {"tuViPerMinute": 4170, "runSpeed": 5.8, "senseRadius": 150, "awayHours": 12, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 4, "cost": {"tuVi": 1100000, "linhThao": 13}, "chance": 83, "after": {"tuViPerMinute": 4380, "runSpeed": 5.8, "senseRadius": 150, "awayHours": 12, "awayPercent": 75, "walkPercent": 20}, "unlock": {"text": "Ngồi thiền giữa không trung", "needs": "new"}},
+        {"stage": 5, "cost": {"tuVi": 1200000, "linhThao": 13}, "chance": 82, "after": {"tuViPerMinute": 4600, "runSpeed": 5.8, "senseRadius": 150, "awayHours": 13, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 6, "cost": {"tuVi": 1400000, "linhThao": 14}, "chance": 81, "after": {"tuViPerMinute": 4830, "runSpeed": 5.9, "senseRadius": 150, "awayHours": 13, "awayPercent": 75, "walkPercent": 20}},
+        {"stage": 7, "cost": {"tuVi": 1600000, "linhThao": 14}, "chance": 80, "after": {"tuViPerMinute": 5070, "runSpeed": 5.9, "senseRadius": 150, "awayHours": 13, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Phân thân ở lại thiền: khi đi lại vẫn tích 50% tốc độ", "needs": "new"}},
+        {"stage": 8, "cost": {"tuVi": 1800000, "linhThao": 14}, "chance": 79, "after": {"tuViPerMinute": 5330, "runSpeed": 5.9, "senseRadius": 180, "awayHours": 13, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 9, "cost": {"tuVi": 2000000, "linhThao": 15}, "chance": 78, "after": {"tuViPerMinute": 5590, "runSpeed": 5.9, "senseRadius": 180, "awayHours": 14, "awayPercent": 75, "walkPercent": 50}}
+      ]
+    },
+    {
+      "realm": 7,
+      "name": "[TEXT]",
+      "suggestedName": "Hợp Thể",
+      "idea": "Bước ra ngoài thung lũng.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 4700000, "linhThao": 70, "vatDan": {"name": "[TEXT]", "plain": "Linh thảo chín lá, nở đúng trưa trong vườn", "place": "herbs", "hours": [11, 13]}}, "chance": 43, "after": {"tuViPerMinute": 7830, "runSpeed": 5.9, "senseRadius": 180, "awayHours": 14, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Bay vượt núi, ra ngoài thung lũng", "needs": "area"}},
+        {"stage": 2, "cost": {"tuVi": 2600000, "linhThao": 14}, "chance": 82, "after": {"tuViPerMinute": 8220, "runSpeed": 6.0, "senseRadius": 180, "awayHours": 14, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 3, "cost": {"tuVi": 3100000, "linhThao": 15}, "chance": 81, "after": {"tuViPerMinute": 8630, "runSpeed": 6.0, "senseRadius": 220, "awayHours": 14, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 4, "cost": {"tuVi": 3500000, "linhThao": 15}, "chance": 80, "after": {"tuViPerMinute": 9070, "runSpeed": 6.0, "senseRadius": 220, "awayHours": 14, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Tự đặt một trận tụ linh nhỏ ở nơi mình chọn", "needs": "vfx"}},
+        {"stage": 5, "cost": {"tuVi": 4000000, "linhThao": 15}, "chance": 79, "after": {"tuViPerMinute": 9520, "runSpeed": 6.0, "senseRadius": 220, "awayHours": 15, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 6, "cost": {"tuVi": 4500000, "linhThao": 16}, "chance": 78, "after": {"tuViPerMinute": 10000, "runSpeed": 6.1, "senseRadius": 220, "awayHours": 15, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 7, "cost": {"tuVi": 5100000, "linhThao": 16}, "chance": 77, "after": {"tuViPerMinute": 10500, "runSpeed": 6.1, "senseRadius": 220, "awayHours": 15, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Kéo biển mây về quanh đỉnh núi", "needs": "new"}},
+        {"stage": 8, "cost": {"tuVi": 5700000, "linhThao": 16}, "chance": 76, "after": {"tuViPerMinute": 11000, "runSpeed": 6.1, "senseRadius": 270, "awayHours": 15, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 9, "cost": {"tuVi": 6300000, "linhThao": 17}, "chance": 75, "after": {"tuViPerMinute": 11600, "runSpeed": 6.1, "senseRadius": 270, "awayHours": 16, "awayPercent": 75, "walkPercent": 50}}
+      ]
+    },
+    {
+      "realm": 8,
+      "name": "[TEXT]",
+      "suggestedName": "Đại Thừa",
+      "idea": "Trời đất đổi theo ý mình.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 14000000, "linhThao": 80, "vatDan": {"name": "[TEXT]", "plain": "Nước giếng làng có bóng trăng", "place": "square", "hours": [22, 2]}}, "chance": 36, "after": {"tuViPerMinute": 16200, "runSpeed": 6.1, "senseRadius": 270, "awayHours": 16, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Đổi giờ trong ngày cho khung cảnh của riêng mình", "needs": "new"}},
+        {"stage": 2, "cost": {"tuVi": 8000000, "linhThao": 16}, "chance": 79, "after": {"tuViPerMinute": 17000, "runSpeed": 6.2, "senseRadius": 270, "awayHours": 16, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 3, "cost": {"tuVi": 9300000, "linhThao": 17}, "chance": 78, "after": {"tuViPerMinute": 17900, "runSpeed": 6.2, "senseRadius": 330, "awayHours": 16, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 4, "cost": {"tuVi": 11000000, "linhThao": 17}, "chance": 77, "after": {"tuViPerMinute": 18800, "runSpeed": 6.2, "senseRadius": 330, "awayHours": 16, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Hộ pháp: người mình giúp được cộng 5 điểm tỉ lệ đột phá", "needs": "online"}},
+        {"stage": 5, "cost": {"tuVi": 12000000, "linhThao": 17}, "chance": 76, "after": {"tuViPerMinute": 19700, "runSpeed": 6.2, "senseRadius": 330, "awayHours": 17, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 6, "cost": {"tuVi": 14000000, "linhThao": 18}, "chance": 75, "after": {"tuViPerMinute": 20700, "runSpeed": 6.3, "senseRadius": 330, "awayHours": 17, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 7, "cost": {"tuVi": 15000000, "linhThao": 18}, "chance": 74, "after": {"tuViPerMinute": 21700, "runSpeed": 6.3, "senseRadius": 330, "awayHours": 17, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Dựng một bia đá để người khác đọc", "needs": "online"}},
+        {"stage": 8, "cost": {"tuVi": 17000000, "linhThao": 18}, "chance": 73, "after": {"tuViPerMinute": 22800, "runSpeed": 6.3, "senseRadius": 400, "awayHours": 17, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 9, "cost": {"tuVi": 19000000, "linhThao": 19}, "chance": 72, "after": {"tuViPerMinute": 23900, "runSpeed": 6.3, "senseRadius": 400, "awayHours": 18, "awayPercent": 75, "walkPercent": 50}}
+      ]
+    },
+    {
+      "realm": 9,
+      "name": "[TEXT]",
+      "suggestedName": "Độ Kiếp",
+      "idea": "Chặng cuối, chuẩn bị rời cõi này.",
+      "stages": [
+        {"stage": 1, "cost": {"tuVi": 40000000, "linhThao": 90, "vatDan": {"name": "[TEXT]", "plain": "Tia nắng đầu ngày qua cổng sơn môn", "place": "gate", "hours": [5, 7]}}, "chance": 30, "after": {"tuViPerMinute": 33500, "runSpeed": 6.3, "senseRadius": 400, "awayHours": 18, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Đột phá trong lôi kiếp: trời nổi giông, sét đánh quanh người", "needs": "vfx"}},
+        {"stage": 2, "cost": {"tuVi": 23000000, "linhThao": 18}, "chance": 76, "after": {"tuViPerMinute": 35200, "runSpeed": 6.4, "senseRadius": 400, "awayHours": 18, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 3, "cost": {"tuVi": 26000000, "linhThao": 19}, "chance": 75, "after": {"tuViPerMinute": 36900, "runSpeed": 6.4, "senseRadius": 500, "awayHours": 18, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 4, "cost": {"tuVi": 30000000, "linhThao": 19}, "chance": 74, "after": {"tuViPerMinute": 38800, "runSpeed": 6.4, "senseRadius": 720, "awayHours": 18, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Thần thức phủ kín cả thung lũng", "needs": "numbers"}},
+        {"stage": 5, "cost": {"tuVi": 34000000, "linhThao": 19}, "chance": 73, "after": {"tuViPerMinute": 40700, "runSpeed": 6.4, "senseRadius": 720, "awayHours": 19, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 6, "cost": {"tuVi": 39000000, "linhThao": 20}, "chance": 72, "after": {"tuViPerMinute": 42800, "runSpeed": 6.5, "senseRadius": 720, "awayHours": 19, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 7, "cost": {"tuVi": 43000000, "linhThao": 20}, "chance": 71, "after": {"tuViPerMinute": 44900, "runSpeed": 6.5, "senseRadius": 720, "awayHours": 19, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Chọn một bầu trời cho mọi người cùng ngắm trong một ngày", "needs": "online"}},
+        {"stage": 8, "cost": {"tuVi": 49000000, "linhThao": 20}, "chance": 70, "after": {"tuViPerMinute": 47100, "runSpeed": 6.5, "senseRadius": 720, "awayHours": 19, "awayPercent": 75, "walkPercent": 50}},
+        {"stage": 9, "cost": {"tuVi": 54000000, "linhThao": 21}, "chance": 69, "after": {"tuViPerMinute": 49500, "runSpeed": 6.5, "senseRadius": 720, "awayHours": 20, "awayPercent": 75, "walkPercent": 50}, "unlock": {"text": "Viên mãn: chờ phần phi thăng, chưa thiết kế", "needs": "area"}}
+      ]
+    }
+  ]
+}

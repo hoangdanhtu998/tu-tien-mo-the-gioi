@@ -1,0 +1,43 @@
+// Thin layer over the picture. Names come from the owner; until then a place shows its plain description.
+import { PLACES } from '../world/place-list.js';
+import { MOODS } from '../player/face.js';
+const PLAIN = { square: 'Sân làng', tea: 'Quán trà', landing: 'Bến đò', herbs: 'Vườn linh dược', array: 'Trận tụ linh', cave: 'Động phủ', pavilion: 'Đình ngắm cảnh', gate: 'Cổng sơn môn' };
+export const nameOf = (p) => (p.name === '[TEXT]' ? PLAIN[p.id] : p.name);
+const CSS = `
+.hud,.hud *{box-sizing:border-box;font:15px/1.35 system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+.hud button{color:#f1ece0;background:rgba(18,22,22,.56);border:1px solid rgba(241,236,224,.22);border-radius:3px;min-height:44px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+.hud button:hover{background:rgba(18,22,22,.78)}.hud button:focus-visible{outline:2px solid #e2c98f;outline-offset:2px}
+.hud .top{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.hud .list{display:none;flex-direction:column;background:rgba(18,22,22,.82);border:1px solid rgba(241,236,224,.22);border-radius:3px;min-width:210px;max-width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 92px);overflow:auto}
+.hud .list.open{display:flex}.hud .list button{background:none;border:0;border-radius:0;text-align:left}.hud .list button:hover,.hud .list button.on{background:rgba(226,201,143,.18)}
+.hud .set{border-top:1px solid rgba(241,236,224,.22);padding:10px 16px 12px;color:#cfc9ba;display:flex;flex-direction:column;gap:8px}.hud .set div{display:flex;gap:6px}.hud .set .many{flex-wrap:wrap}.hud .set button{border:1px solid rgba(241,236,224,.22);padding:0 12px;text-align:center;flex:1}
+.hud .act{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none}
+.hud .say{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);color:#f1ece0;text-shadow:0 1px 3px #000;pointer-events:none;text-align:center}
+.hud .fps{position:fixed;right:12px;top:12px;color:#f1ece0;background:rgba(18,22,22,.7);padding:5px 9px;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
+.stick{display:none;position:fixed;width:104px;height:104px;border-radius:50%;border:1px solid rgba(241,236,224,.45);background:rgba(18,22,22,.22);pointer-events:none}.stick i{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:rgba(241,236,224,.5)}`;
+
+export function makeHud({ travel, act, tier, setTier, fpsOn, mood, talk, workshop, sects: toSects }) {
+  const root = document.createElement('div'); root.className = 'hud'; const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.append(root);
+  const el = (tag, cls, text, to = root) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.append(e); return e; };
+  const top = el('div', 'top'), open = el('button', '', 'Đi tới', top), list = el('div', 'list', '', top), rows = new Map(); open.setAttribute('aria-expanded', 'false');
+  const menu = (on = !list.classList.contains('open')) => { list.classList.toggle('open', on); open.setAttribute('aria-expanded', on); }; open.onclick = () => { menu(); open.blur(); };
+  for (const p of PLACES) { const b = el('button', '', nameOf(p), list); b.onclick = () => { menu(false); b.blur(); travel(p); }; rows.set(p.id, b); }
+  const set = el('div', 'set', 'Đồ họa', list), pick = el('div', 'tier', '', set); for (const [id, label] of [['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']]) { const b = el('button', id === tier ? 'on' : '', label, pick); b.onclick = () => setTier(id); }
+  const look = el('div', 'set', 'Nét mặt', list), moods = el('div', 'many', '', look), moodB = new Map(); const setMood = (id) => { mood(id); moodB.forEach((b, k) => b.classList.toggle('on', k === id)); };
+  for (const [id, label] of [[null, 'Tự nhiên'], ...Object.entries(MOODS).filter(([k]) => k !== 'calm').map(([k, [name]]) => [k, name])]) { const b = el('button', id === null ? 'on' : '', label, moods); b.onclick = () => { setMood(id); b.blur(); }; moodB.set(id, b); }
+  const talkB = el('button', '', 'Nói', moods); talkB.onclick = () => { talkB.classList.toggle('on', talk()); talkB.blur(); };
+  const shop = el('button', '', 'Đổi nhân vật, dán khuôn mặt', el('div', 'set', '', list)); shop.onclick = workshop;
+  const picks = el("button", "", "Chọn môn phái", el("div", "set", "", list)); picks.onclick = toSects;
+  const meter = el('button', '', 'Hiện fps', set), actB = el('button', 'act'), say = el('div', 'say'), box = el('div', 'fps'); actB.onclick = () => { act(); actB.blur(); };
+  let count = 0, from = null, worst = 0, last = null, until = -1;
+  const fps = () => { box.style.display = box.style.display === 'block' ? 'none' : 'block'; from = null; meter.textContent = box.style.display === 'block' ? 'Ẩn fps' : 'Hiện fps'; }; meter.onclick = fps; if (fpsOn) fps();
+  return {
+    menu, fps, say(text, t) { say.textContent = text; until = t + 3.2; },
+    frame(t, { action, target }) {
+      const s = action ?? ''; if (actB.textContent !== s) { actB.textContent = s; actB.style.display = s ? 'block' : 'none'; } if (until > 0 && t > until) { say.textContent = ''; until = -1; }
+      if (this.target !== target) { this.target = target; rows.forEach((b, id) => b.classList.toggle('on', id === target)); }
+      if (box.style.display !== 'block') return; if (from === null) { from = last = t; count = 0; worst = 0; return; }
+      count++; worst = Math.max(worst, t - last); last = t; if (t - from >= 1) { box.textContent = `${(count / (t - from)).toFixed(0)} fps, khung chậm nhất ${(worst * 1000).toFixed(0)} ms`; from = t; count = 0; worst = 0; }
+    },
+  };
+}

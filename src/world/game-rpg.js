@@ -1,0 +1,562 @@
+// Real Xianxia Cultivation, Gathering, Alchemy (Luyện Đan), Bát Quái Mini-Map,
+// Pentatonic Chime Audio, Floating +Tu Vi Popups & 3D Breakthrough Progression Loop.
+// Deterministic single time `t`; persists progress in localStorage (`rpg_*`).
+import * as THREE from 'three';
+import { getSites, riverX } from './terrain-height.js';
+import { CULTIVATION_REALMS } from '../data/cultivation.js';
+import { SECTS } from '../data/sects.js';
+import { PEOPLE } from '../player/person.js';
+
+const REALM_TU_VI = [180, 340, 560, 860, 1280, 1850, 99999];
+
+const PILL_RECIPES = [
+  { id: 'tu-khi-dan',   name: 'Tụ Khí Đan',        herbs: 2, stones: 1, xp: 120, desc: 'Tăng ngay +120 Tu Vi & hồi đầy Linh Lực.' },
+  { id: 'truc-co-dan',  name: 'Trúc Cơ Đan',       herbs: 3, stones: 2, xp: 240, desc: 'Tăng ngay +240 Tu Vi, trợ lực đột phá cảnh giới.' },
+  { id: 'ket-dan-dich', name: 'Kết Đan Linh Dịch', herbs: 4, stones: 3, xp: 420, desc: 'Tăng ngay +420 Tu Vi & hồi toàn bộ Sinh/Linh Lực.' },
+];
+
+const QUESTS = [
+  { id: 'cast',      title: 'Nhập Môn Luyện Võ',     desc: 'Thi triển 3 chiêu thức (J K L U I O)', goal: 3, rewardXp: 80, rewardHerb: 2, rewardStone: 1 },
+  { id: 'collect',   title: 'Hái Thảo & Nhặt Thạch', desc: 'Thu thập 2 Linh Thảo hoặc Linh Thạch trên bản đồ', goal: 2, rewardXp: 100, rewardHerb: 2, rewardStone: 1 },
+  { id: 'alchemy',   title: 'Khai Lò Luyện Đan',     desc: 'Mở ⚗ Luyện Đan (phím B) luyện 1 viên đan dược', goal: 1, rewardXp: 120, rewardHerb: 1, rewardStone: 2 },
+  { id: 'meditate',  title: 'Tọa Thiền Tụ Linh',     desc: 'Nhấn phím T ngồi thiền hấp thụ linh khí 4 giây', goal: 4, rewardXp: 140, rewardHerb: 2, rewardStone: 1 },
+  { id: 'break',     title: 'Đột Phá Cảnh Giới',     desc: 'Tích đủ Tu Vi và bấm ⚡ Đột Phá lên bậc mới', goal: 1, rewardXp: 200, rewardHerb: 3, rewardStone: 3 },
+];
+
+// Subtle Pentatonic Xianxia Bell / Guqin Web Audio Synth (zero external files, fails silently if muted)
+let audioCtx = null;
+function playChime(notes = [523.25, 659.25, 783.99], vol = 0.08, dur = 0.45) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const t0 = audioCtx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0 + i * 0.07);
+      gain.gain.setValueAtTime(0.0001, t0 + i * 0.07);
+      gain.gain.exponentialRampToValueAtTime(vol, t0 + i * 0.07 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.07 + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t0 + i * 0.07);
+      osc.stop(t0 + i * 0.07 + dur + 0.04);
+    });
+  } catch { /* audio blocked */ }
+}
+
+export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate, isMeditating, onBreakthroughFx, say }) {
+  const padsList = getSites().pads;
+  const pads = Object.fromEntries(padsList.map((p) => [p.id, p]));
+  const loadNum = (k, def) => { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) ? v : def; } catch { return def; } };
+  const save = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* ignore */ } };
+
+  const st = {
+    realm: Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, loadNum('rpg_realm', 0) | 0)),
+    tuVi: loadNum('rpg_tuVi', 0),
+    herbs: loadNum('rpg_herbs', 1),
+    stones: loadNum('rpg_stones', 1),
+    pills: {
+      'tu-khi-dan': loadNum('rpg_pill_tu-khi-dan', 0),
+      'truc-co-dan': loadNum('rpg_pill_truc-co-dan', 0),
+      'ket-dan-dich': loadNum('rpg_pill_ket-dan-dich', 0),
+    },
+    hp: 160, maxHp: 160,
+    mp: 100, maxMp: 100,
+    qIdx: Math.min(QUESTS.length, loadNum('rpg_qIdx', 0)),
+    qProg: loadNum('rpg_qProg', 0),
+    lastT: -1,
+    medAccum: 0,
+    craftingId: null,
+  };
+
+  function syncStatsForRealm(lvl) {
+    st.realm = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, lvl | 0));
+    setRealm(st.realm);
+    save('rpg_realm', st.realm);
+    st.maxHp = 160 + st.realm * 80;
+    st.maxMp = 100 + st.realm * 40;
+    st.hp = Math.min(st.maxHp, Math.max(st.hp, st.maxHp));
+    st.mp = Math.min(st.maxMp, st.mp);
+  }
+  syncStatsForRealm(st.realm);
+
+  // --- 1. 16 Floating 3D Collectible Spirit Herbs & Spirit Stones ---
+  const orbGroup = new THREE.Group();
+  orbGroup.name = 'rpg-collectibles';
+  scene.add(orbGroup);
+
+  // Procedural carved-jade & faceted mineral bump texture for collectible crystals (zero smooth plastic!)
+  const cBump = document.createElement('canvas'); cBump.width = cBump.height = 64;
+  const cg = cBump.getContext('2d'), ci = cg.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const v = Math.max(0, Math.min(255, Math.round(128 + (Math.sin(x * 0.65 + Math.sin(y * 0.4) * 2.0) * Math.cos(y * 0.55) * 75))));
+    const k = (y * 64 + x) * 4; ci.data[k] = ci.data[k + 1] = ci.data[k + 2] = v; ci.data[k + 3] = 255;
+  }
+  cg.putImageData(ci, 0, 0);
+  const crysBump = new THREE.CanvasTexture(cBump); crysBump.wrapS = crysBump.wrapT = THREE.RepeatWrapping;
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#78e8d2', metalness: 0.42, roughness: 0.24, bumpMap: crysBump, bumpScale: 0.018, emissive: '#229a80', emissiveIntensity: 0.72 });
+  const herbMat  = new THREE.MeshStandardMaterial({ color: '#f2ca68', metalness: 0.38, roughness: 0.26, bumpMap: crysBump, bumpScale: 0.018, emissive: '#b87e1c', emissiveIntensity: 0.76 });
+  const ringMat  = new THREE.MeshBasicMaterial({ color: '#ffe8a2', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+  const SPOTS = [
+    ['square', -3.5, 5.5, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
+    ['square', 6.8, 1.5, 'Linh Thạch Thanh Ngọc', 50, 'stone'],
+    ['square', -7.2, -4.2, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
+    ['herbs', -2.5, 4.2, 'Bách Niên Linh Chi', 55, 'herb'],
+    ['herbs', 4.5, -1.2, 'Cửu Diệp Tiên Thảo', 60, 'herb'],
+    ['herbs', -5.5, -3.5, 'Bách Niên Linh Chi', 55, 'herb'],
+    ['array', 5.2, 5.2, 'Tụ Linh Tinh Thạch', 70, 'stone'],
+    ['array', -5.2, -5.2, 'Tụ Linh Tinh Thạch', 70, 'stone'],
+    ['landing', -8.0, 2.8, 'Thủy Linh Thảo', 50, 'herb'],
+    ['landing', -3.2, -3.4, 'Thủy Linh Châu', 60, 'stone'],
+    ['pavilion', -2.8, -2.5, 'Vọng Sơn Linh Thảo', 60, 'herb'],
+    ['pavilion', 3.4, 2.6, 'Vọng Sơn Đạo Tinh', 70, 'stone'],
+    ['gate', -5.5, 4.0, 'Sơn Môn Kiếm Tinh', 80, 'stone'],
+    ['gate', 5.5, 4.0, 'Sơn Môn Tiên Thảo', 65, 'herb'],
+    ['cave', 3.8, 3.2, 'Thái Cổ Đạo Ngọc', 90, 'stone'],
+    ['cave', -3.2, 4.2, 'Thái Cổ Linh Chi', 75, 'herb'],
+  ];
+
+  const orbs = [];
+  for (let i = 0; i < SPOTS.length; i++) {
+    const [padId, ox, oz, label, xp, kind] = SPOTS[i];
+    const pad = pads[padId];
+    if (!pad) continue;
+    const g = new THREE.Group();
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), kind === 'herb' ? herbMat : stoneMat);
+    crystal.scale.set(0.82, 1.38, 0.82);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 6, 20), ringMat);
+    halo.rotation.x = Math.PI / 2;
+    g.add(crystal, halo);
+    const wx = pad.x + ox, wy = pad.y + 1.0, wz = pad.z + oz;
+    g.position.set(wx, wy, wz);
+    orbGroup.add(g);
+    orbs.push({ g, crystal, halo, x: wx, y: wy, z: wz, label, xp, kind, collectedAt: -999, phase: i * 1.13 });
+  }
+
+  // --- 2. Xianxia RPG HUD + Bát Quái Mini-Map + Floating Popups + Đan Lô Modal ---
+  const style = document.createElement('style');
+  style.textContent = `
+    .rpg-card { position:fixed; left:14px; bottom:max(14px,env(safe-area-inset-bottom)); z-index:16; width:284px;
+      background:rgba(13,18,27,.86); border:1px solid rgba(226,201,143,.45); border-radius:8px; padding:10px 12px;
+      color:#f1ece0; font:12.5px/1.35 system-ui,"Segoe UI",sans-serif; backdrop-filter:blur(8px); box-shadow:0 8px 26px rgba(0,0,0,.45); }
+    .rpg-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; }
+    .rpg-name { font-weight:700; color:#f4d68c; font-size:13.5px; }
+    .rpg-realm { font-size:11px; padding:2px 7px; border-radius:99px; background:rgba(226,201,143,.16); border:1px solid rgba(226,201,143,.4); color:#ffe49c; white-space:nowrap; }
+    .rpg-bar { position:relative; height:14px; background:rgba(255,255,255,.08); border-radius:99px; overflow:hidden; margin:4px 0; border:1px solid rgba(255,255,255,.1); }
+    .rpg-bar i { position:absolute; inset:0 auto 0 0; border-radius:99px; transition:width .25s ease; }
+    .rpg-bar span { position:relative; z-index:1; display:flex; justify-content:space-between; padding:0 7px; font-size:10.5px; font-weight:600; line-height:13px; text-shadow:0 1px 2px #000; }
+    .rpg-hp i { background:linear-gradient(90deg,#9c2224,#d9483b); }
+    .rpg-mp i { background:linear-gradient(90deg,#245c8a,#4aa6dc); }
+    .rpg-xp i { background:linear-gradient(90deg,#9a7224,#f2cb68); }
+    .rpg-mats { display:flex; gap:10px; font-size:11.5px; margin:6px 0; color:#d8e2ee; }
+    .rpg-foot { display:flex; flex-wrap:wrap; gap:5px; }
+    .rpg-btn { background:rgba(28,36,52,.92); color:#f1ece0; border:1px solid rgba(226,201,143,.45); border-radius:5px; padding:5px 8px; font:600 11.5px system-ui,sans-serif; cursor:pointer; }
+    .rpg-btn:hover { background:rgba(226,201,143,.22); }
+    .rpg-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .rpg-btn.break { background:linear-gradient(135deg,#e2b24a,#ffdf86); color:#18140c; border-color:#fff2c2; animation:rpgPulse 1.4s infinite; }
+    @keyframes rpgPulse { 0%,100%{box-shadow:0 0 0 0 rgba(244,214,140,.55)} 50%{box-shadow:0 0 14px 3px rgba(244,214,140,.85)} }
+
+    .rpg-right-col { position:fixed; right:14px; top:14px; z-index:16; display:flex; flex-direction:column; align-items:flex-end; gap:10px; pointer-events:none; }
+    .rpg-minimap { width:132px; height:132px; border-radius:50%; background:rgba(12,17,26,.82); border:1.5px solid rgba(226,201,143,.58);
+      box-shadow:0 6px 24px rgba(0,0,0,.5), inset 0 0 18px rgba(226,201,143,.14); position:relative; overflow:hidden; pointer-events:auto; }
+    .rpg-minimap canvas { width:100%; height:100%; display:block; }
+    .rpg-minimap-lbl { position:absolute; bottom:4px; left:50%; transform:translateX(-50%); font:600 9.5px system-ui,sans-serif; color:#f4d68c; letter-spacing:.08em; text-shadow:0 1px 3px #000; pointer-events:none; }
+
+    .rpg-quest { width:266px; background:rgba(13,18,27,.82); border:1px solid rgba(226,201,143,.38); border-radius:8px; padding:10px 12px;
+      color:#f1ece0; font:12.5px/1.38 system-ui,"Segoe UI",sans-serif; backdrop-filter:blur(8px); pointer-events:auto; }
+    .rpg-quest h4 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#e2c98f; margin-bottom:4px; }
+    .rpg-quest .qt { font-weight:700; color:#fff; font-size:13.5px; }
+    .rpg-quest .qd { color:#bcc6d6; font-size:12px; margin:2px 0 6px; }
+    .rpg-quest .qp { display:flex; justify-content:space-between; font-size:11.5px; color:#8ef0d2; font-weight:600; }
+    .rpg-keys-hint { position:fixed; right:14px; bottom:max(60px,calc(env(safe-area-inset-bottom) + 46px)); z-index:15;
+      background:rgba(13,18,27,.68); border:1px solid rgba(226,201,143,.25); border-radius:6px; padding:5px 10px;
+      color:#cfd7e3; font:11px/1.4 system-ui,sans-serif; pointer-events:none; }
+
+    .rpg-toasts { position:fixed; left:50%; top:18px; transform:translateX(-50%); z-index:25; display:flex; flex-direction:column; align-items:center; gap:5px; pointer-events:none; }
+    .rpg-toast { background:linear-gradient(135deg,rgba(24,20,16,.92),rgba(14,20,30,.92)); border:1px solid rgba(244,214,140,.65); border-radius:999px;
+      padding:6px 16px; color:#ffe9b0; font:600 13px system-ui,sans-serif; box-shadow:0 6px 20px rgba(0,0,0,.45); animation:rpgToastIn .22s ease; }
+    @keyframes rpgToastIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+    .rpg-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:rgba(6,9,14,.62); backdrop-filter:blur(4px); }
+    .rpg-modal[hidden] { display:none; }
+    .rpg-box { width:min(460px,92vw); background:#121824; border:1px solid rgba(226,201,143,.55); border-radius:10px; padding:16px; color:#f1ece0; font:13px/1.4 system-ui,sans-serif; box-shadow:0 16px 48px rgba(0,0,0,.65); }
+    .rpg-box-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid rgba(226,201,143,.2); padding-bottom:8px; }
+    .rpg-box-head h3 { color:#f4d68c; font-size:16px; }
+    .pill-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; background:rgba(24,32,46,.85); border:1px solid rgba(226,201,143,.18); border-radius:7px; padding:10px; margin-bottom:8px; }
+    .pill-row h4 { color:#ffe49c; font-size:13.5px; margin-bottom:2px; }
+    .pill-row p { font-size:11.5px; color:#b4c0d2; }
+    .pill-acts { display:flex; gap:5px; }
+    .hud .say { bottom:116px !important; } /* Lift legacy toast cleanly above J K L U I O combo dock! */
+    @media (max-width:720px) { .rpg-right-col, .rpg-keys-hint { display:none; } .rpg-card { width:236px; } }
+  `;
+  document.head.append(style);
+
+  const personLabel = (PEOPLE.find(([id]) => id === personId)?.[1] || personId).split('·')[0].trim();
+  const sectLabel = SECTS.find((s) => s.id === sectId)?.name || 'Tu Tiên';
+
+  const toastWrap = document.createElement('div');
+  toastWrap.className = 'rpg-toasts';
+  document.body.append(toastWrap);
+  function showToast(msg) {
+    const el = document.createElement('div');
+    el.className = 'rpg-toast';
+    el.textContent = msg;
+    toastWrap.append(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  const card = document.createElement('div');
+  card.className = 'rpg-card';
+  card.innerHTML = `
+    <div class="rpg-head">
+      <div><div class="rpg-name">${personLabel}</div><div style="font-size:11px;color:#aeb9ca">${sectLabel}</div></div>
+      <span class="rpg-realm" id="rpg-realm"></span>
+    </div>
+    <div class="rpg-bar rpg-hp"><i id="rpg-hp-i"></i><span><b>Sinh Lực</b><em id="rpg-hp-t"></em></span></div>
+    <div class="rpg-bar rpg-mp"><i id="rpg-mp-i"></i><span><b>Linh Lực</b><em id="rpg-mp-t"></em></span></div>
+    <div class="rpg-bar rpg-xp"><i id="rpg-xp-i"></i><span><b>Tu Vi</b><em id="rpg-xp-t"></em></span></div>
+    <div class="rpg-mats"><span id="rpg-herb">🌿 0 Linh Thảo</span><span id="rpg-stone">◈ 0 Linh Thạch</span></div>
+    <div class="rpg-foot">
+      <button class="rpg-btn" id="rpg-med" type="button">🧘 Thiền (T)</button>
+      <button class="rpg-btn" id="rpg-alch" type="button">⚗ Luyện Đan (B)</button>
+      <button class="rpg-btn" id="rpg-qpill" type="button" hidden>💊 Uống (Q)</button>
+      <button class="rpg-btn break" id="rpg-break" type="button" hidden>⚡ Đột Phá</button>
+    </div>`;
+  document.body.append(card);
+
+  // Right column: Bát Quái Mini-Map + Main Quest Tracker
+  const rightCol = document.createElement('div');
+  rightCol.className = 'rpg-right-col';
+  const mmWrap = document.createElement('div');
+  mmWrap.className = 'rpg-minimap';
+  const mmCanvas = document.createElement('canvas');
+  mmCanvas.width = mmCanvas.height = 132;
+  const mmCtx = mmCanvas.getContext('2d');
+  mmWrap.append(mmCanvas);
+  const mmLbl = document.createElement('div');
+  mmLbl.className = 'rpg-minimap-lbl';
+  mmLbl.textContent = 'LA BÀN';
+  mmWrap.append(mmLbl);
+  const questBox = document.createElement('div');
+  questBox.className = 'rpg-quest';
+  rightCol.append(mmWrap, questBox);
+  document.body.append(rightCol);
+
+  const hint = document.createElement('div');
+  hint.className = 'rpg-keys-hint';
+  hint.innerHTML = '<b style="color:#f4d68c">WASD</b> Di chuyển · <b style="color:#f4d68c">Shift</b> Khinh công · <b style="color:#f4d68c">T</b> Thiền · <b style="color:#f4d68c">B</b> Luyện Đan · <b style="color:#f4d68c">Q</b> Uống Đan';
+  document.body.append(hint);
+
+  // Alchemy & Bag Modal
+  const modal = document.createElement('div');
+  modal.className = 'rpg-modal';
+  modal.hidden = true;
+  modal.innerHTML = `
+    <div class="rpg-box">
+      <div class="rpg-box-head">
+        <h3>⚗ Đan Lô Tu Luyện & Túi Đan Dược</h3>
+        <button class="rpg-btn" id="rpg-mclose" type="button">✕ Đóng</button>
+      </div>
+      <div id="rpg-mstats" style="margin-bottom:10px;color:#8ef0d2;font-size:12.5px"></div>
+      <div id="rpg-mlist"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)">
+        <span style="font-size:11.5px;color:#9aa6b8">Xem La Bàn góc phải để tìm 🌿 Linh Thảo & ◈ Linh Thạch!</span>
+        <button class="rpg-btn" id="rpg-reset" type="button" style="border-color:rgba(220,90,90,.5);color:#f4a2a2">Tu luyện lại từ đầu</button>
+      </div>
+    </div>`;
+  document.body.append(modal);
+
+  const elRealm = card.querySelector('#rpg-realm');
+  const elHpI = card.querySelector('#rpg-hp-i'), elHpT = card.querySelector('#rpg-hp-t');
+  const elMpI = card.querySelector('#rpg-mp-i'), elMpT = card.querySelector('#rpg-mp-t');
+  const elXpI = card.querySelector('#rpg-xp-i'), elXpT = card.querySelector('#rpg-xp-t');
+  const elHerb = card.querySelector('#rpg-herb'), elStone = card.querySelector('#rpg-stone');
+  const btnMed = card.querySelector('#rpg-med'), btnAlch = card.querySelector('#rpg-alch'), btnQPill = card.querySelector('#rpg-qpill'), btnBreak = card.querySelector('#rpg-break');
+  const mStats = modal.querySelector('#rpg-mstats'), mList = modal.querySelector('#rpg-mlist');
+
+  function totalPills() {
+    return PILL_RECIPES.reduce((s, r) => s + (st.pills[r.id] || 0), 0);
+  }
+
+  function drinkBestPill() {
+    const r = PILL_RECIPES.find((x) => (st.pills[x.id] || 0) > 0);
+    if (!r) return;
+    st.pills[r.id] -= 1;
+    st.tuVi += r.xp;
+    st.mp = st.maxMp;
+    if (r.id === 'ket-dan-dich') st.hp = st.maxHp;
+    save(`rpg_pill_${r.id}`, st.pills[r.id]); save('rpg_tuVi', Math.floor(st.tuVi));
+    playChime([587.33, 783.99, 1046.5], 0.08, 0.5);
+    showToast(`💊 Uống ${r.name}: +${r.xp} Tu Vi, hồi đầy Linh Lực!`);
+    renderUI(); renderModal();
+  }
+
+  function renderModal() {
+    if (modal.hidden) return;
+    mStats.textContent = `Nguyên liệu hiện có: 🌿 ${st.herbs} Linh Thảo · ◈ ${st.stones} Linh Thạch · Tu Vi: ${Math.floor(st.tuVi)}`;
+    mList.innerHTML = '';
+    for (const r of PILL_RECIPES) {
+      const owned = st.pills[r.id] || 0;
+      const canCraft = st.herbs >= r.herbs && st.stones >= r.stones && !st.craftingId;
+      const row = document.createElement('div');
+      row.className = 'pill-row';
+      row.innerHTML = `
+        <div>
+          <h4>${r.name} <span style="color:#8ef0d2;font-weight:500">(Có: ${owned})</span></h4>
+          <p>${r.desc}</p>
+          <p style="color:#e2c98f">Cần: 🌿 ${r.herbs} Linh Thảo · ◈ ${r.stones} Linh Thạch</p>
+        </div>
+        <div class="pill-acts"></div>`;
+      const acts = row.querySelector('.pill-acts');
+      const bCraft = document.createElement('button');
+      bCraft.className = 'rpg-btn';
+      bCraft.textContent = st.craftingId === r.id ? '🔥 Đang luyện...' : '⚗ Luyện';
+      bCraft.disabled = !canCraft;
+      bCraft.onclick = () => {
+        if (st.herbs < r.herbs || st.stones < r.stones || st.craftingId) return;
+        st.herbs -= r.herbs; st.stones -= r.stones;
+        st.craftingId = r.id;
+        save('rpg_herbs', st.herbs); save('rpg_stones', st.stones);
+        renderUI(); renderModal();
+        setTimeout(() => {
+          st.craftingId = null;
+          st.pills[r.id] = (st.pills[r.id] || 0) + 1;
+          save(`rpg_pill_${r.id}`, st.pills[r.id]);
+          playChime([523.25, 659.25, 783.99, 1046.5], 0.08, 0.55);
+          showToast(`⚗ Luyện thành công 1 viên ${r.name}!`);
+          advanceQuest('alchemy', 1, Math.max(0, st.lastT));
+          renderUI(); renderModal();
+        }, 900);
+      };
+      const bUse = document.createElement('button');
+      bUse.className = 'rpg-btn break';
+      bUse.style.animation = 'none';
+      bUse.textContent = 'Uống';
+      bUse.disabled = owned <= 0;
+      bUse.onclick = () => {
+        if ((st.pills[r.id] || 0) <= 0) return;
+        st.pills[r.id] -= 1;
+        st.tuVi += r.xp;
+        st.mp = st.maxMp;
+        if (r.id === 'ket-dan-dich') st.hp = st.maxHp;
+        save(`rpg_pill_${r.id}`, st.pills[r.id]); save('rpg_tuVi', Math.floor(st.tuVi));
+        playChime([587.33, 783.99, 1046.5], 0.08, 0.5);
+        showToast(`💊 Uống ${r.name}: +${r.xp} Tu Vi!`);
+        renderUI(); renderModal();
+      };
+      acts.append(bCraft, bUse);
+      mList.append(row);
+    }
+  }
+
+  function renderUI() {
+    const lvl = st.realm;
+    const rm = CULTIVATION_REALMS[lvl] || CULTIVATION_REALMS[0];
+    const need = REALM_TU_VI[lvl] || 99999;
+    const isMax = lvl >= CULTIVATION_REALMS.length - 1;
+    elRealm.textContent = `${lvl + 1}. ${rm.short}`;
+    elHpI.style.width = `${Math.round((st.hp / st.maxHp) * 100)}%`;
+    elHpT.textContent = `${Math.round(st.hp)} / ${st.maxHp}`;
+    elMpI.style.width = `${Math.round((st.mp / st.maxMp) * 100)}%`;
+    elMpT.textContent = `${Math.round(st.mp)} / ${st.maxMp}`;
+    elXpI.style.width = isMax ? '100%' : `${Math.min(100, Math.round((st.tuVi / need) * 100))}%`;
+    elXpT.textContent = isMax ? 'Đỉnh Phong' : `${Math.floor(st.tuVi)} / ${need}`;
+    elHerb.textContent = `🌿 ${st.herbs} Linh Thảo`;
+    elStone.textContent = `◈ ${st.stones} Linh Thạch`;
+    const pCount = totalPills();
+    btnQPill.hidden = pCount <= 0;
+    btnQPill.textContent = `💊 Uống (${pCount})`;
+    btnBreak.hidden = isMax || st.tuVi < need;
+    btnMed.textContent = isMeditating() ? '⏹ Dừng Thiền' : '🧘 Thiền (T)';
+
+    if (st.qIdx < QUESTS.length) {
+      const q = QUESTS[st.qIdx];
+      questBox.innerHTML = `
+        <h4>✦ Nhiệm Vụ Tu Luyện (${st.qIdx + 1}/${QUESTS.length})</h4>
+        <div class="qt">${q.title}</div>
+        <div class="qd">${q.desc}</div>
+        <div class="qp"><span>Tiến độ: ${Math.min(q.goal, Math.floor(st.qProg))} / ${q.goal}</span><span>+${q.rewardXp} Tu Vi</span></div>`;
+    } else {
+      questBox.innerHTML = `
+        <h4>✦ Đại Đạo Tu Luyện</h4>
+        <div class="qt">Tiếp tục cày Tu Vi & Luyện Đan!</div>
+        <div class="qd">Theo dõi La Bàn để hái Linh Thảo, Luyện Đan (B) & Đột Phá lên Đại Thừa Đỉnh!</div>`;
+    }
+  }
+
+  function drawMinimap(px, pz, face) {
+    const W = 132, R = 64, cx = 66, cy = 66, scale = 0.28; // ~220m radius visible
+    mmCtx.clearRect(0, 0, W, W);
+    // Subtle Bagua compass crosshairs & concentric rings
+    mmCtx.strokeStyle = 'rgba(226,201,143,0.18)';
+    mmCtx.lineWidth = 1;
+    mmCtx.beginPath(); mmCtx.arc(cx, cy, 42, 0, Math.PI * 2); mmCtx.stroke();
+    mmCtx.beginPath(); mmCtx.arc(cx, cy, 20, 0, Math.PI * 2); mmCtx.stroke();
+    mmCtx.beginPath(); mmCtx.moveTo(cx, 6); mmCtx.lineTo(cx, W - 6); mmCtx.moveTo(6, cy); mmCtx.lineTo(W - 6, cy); mmCtx.stroke();
+
+    // River ribbon
+    mmCtx.strokeStyle = 'rgba(84,168,184,0.45)';
+    mmCtx.lineWidth = 4;
+    mmCtx.beginPath();
+    let started = false;
+    for (let dz = -240; dz <= 240; dz += 20) {
+      const wz = pz + dz, wx = riverX(wz);
+      const sx = cx + (wx - px) * scale, sy = cy + (wz - pz) * scale;
+      if (!started) { mmCtx.moveTo(sx, sy); started = true; } else mmCtx.lineTo(sx, sy);
+    }
+    mmCtx.stroke();
+
+    // Landmark pins
+    for (const p of padsList) {
+      const sx = cx + (p.x - px) * scale, sy = cy + (p.z - pz) * scale;
+      if (Math.hypot(sx - cx, sy - cy) > R - 6) continue;
+      mmCtx.fillStyle = '#e8c474';
+      mmCtx.beginPath(); mmCtx.arc(sx, sy, 3.2, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    // Collectible herbs (gold) & stones (jade)
+    for (const o of orbs) {
+      if (!o.g.visible) continue;
+      const sx = cx + (o.x - px) * scale, sy = cy + (o.z - pz) * scale;
+      if (Math.hypot(sx - cx, sy - cy) > R - 5) continue;
+      mmCtx.fillStyle = o.kind === 'herb' ? '#ffd966' : '#64f0cc';
+      mmCtx.beginPath(); mmCtx.arc(sx, sy, 2.3, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    // Player directional triangle at center
+    mmCtx.save();
+    mmCtx.translate(cx, cy);
+    mmCtx.rotate(-face + Math.PI);
+    mmCtx.fillStyle = '#ffffff';
+    mmCtx.beginPath(); mmCtx.moveTo(0, -6.5); mmCtx.lineTo(4.5, 5); mmCtx.lineTo(0, 2.5); mmCtx.lineTo(-4.5, 5); mmCtx.closePath();
+    mmCtx.fill();
+    mmCtx.restore();
+  }
+
+  function advanceQuest(kind, amount, t) {
+    if (st.qIdx >= QUESTS.length) return;
+    const q = QUESTS[st.qIdx];
+    if (q.id !== kind) return;
+    st.qProg += amount;
+    if (st.qProg >= q.goal) {
+      st.tuVi += q.rewardXp;
+      st.herbs += q.rewardHerb || 0;
+      st.stones += q.rewardStone || 0;
+      st.qIdx++;
+      st.qProg = 0;
+      save('rpg_qIdx', st.qIdx); save('rpg_qProg', 0);
+      save('rpg_tuVi', Math.floor(st.tuVi)); save('rpg_herbs', st.herbs); save('rpg_stones', st.stones);
+      playChime([523.25, 659.25, 783.99, 1046.5], 0.09, 0.65);
+      showToast(`✦ Hoàn thành "${q.title}"! (+${q.rewardXp} Tu Vi, +${q.rewardHerb} Thảo, +${q.rewardStone} Thạch)`);
+    } else {
+      save('rpg_qProg', Math.floor(st.qProg));
+    }
+    renderUI();
+  }
+
+  btnMed.onclick = () => toggleMeditate();
+  btnAlch.onclick = () => { modal.hidden = !modal.hidden; renderModal(); };
+  btnQPill.onclick = () => drinkBestPill();
+  modal.querySelector('#rpg-mclose').onclick = () => { modal.hidden = true; };
+  modal.onclick = (e) => { if (e.target === modal) modal.hidden = true; };
+  modal.querySelector('#rpg-reset').onclick = () => {
+    st.realm = 0; st.tuVi = 0; st.herbs = 1; st.stones = 1; st.qIdx = 0; st.qProg = 0;
+    for (const r of PILL_RECIPES) { st.pills[r.id] = 0; save(`rpg_pill_${r.id}`, 0); }
+    save('rpg_realm', 0); save('rpg_tuVi', 0); save('rpg_herbs', 1); save('rpg_stones', 1); save('rpg_qIdx', 0); save('rpg_qProg', 0);
+    syncStatsForRealm(0);
+    showToast('✦ Đã đặt lại tiến độ tu luyện về 1. Trúc Cơ Sơ!');
+    renderUI(); renderModal();
+  };
+
+  btnBreak.onclick = () => {
+    const lvl = st.realm;
+    const need = REALM_TU_VI[lvl] || 99999;
+    if (lvl >= CULTIVATION_REALMS.length - 1 || st.tuVi < need) return;
+    if (st.stones < 1) {
+      showToast('⚠ Cần ít nhất 1 Linh Thạch để hộ pháp Đột Phá!');
+      return;
+    }
+    st.tuVi -= need;
+    st.stones -= 1;
+    syncStatsForRealm(lvl + 1);
+    st.hp = st.maxHp; st.mp = st.maxMp;
+    save('rpg_tuVi', Math.floor(st.tuVi)); save('rpg_stones', st.stones);
+    playChime([392.0, 523.25, 659.25, 783.99, 1046.5], 0.11, 0.9);
+    onBreakthroughFx?.();
+    showToast(`⚡ ĐỘT PHÁ THÀNH CÔNG: ${CULTIVATION_REALMS[st.realm].name}!`);
+    advanceQuest('break', 1, Math.max(0, st.lastT));
+    renderUI();
+  };
+
+  addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+    if (e.code === 'KeyT') toggleMeditate();
+    if (e.code === 'KeyB') { modal.hidden = !modal.hidden; renderModal(); }
+    if (e.code === 'KeyQ') drinkBestPill();
+    if (e.code === 'Escape' && !modal.hidden) modal.hidden = true;
+  });
+
+  renderUI();
+
+  return {
+    onCast(dmg, t) {
+      const cost = 6 + (dmg || 1) * 3;
+      st.mp = Math.max(0, st.mp - cost);
+      st.tuVi += 10 + (dmg || 1) * 3;
+      save('rpg_tuVi', Math.floor(st.tuVi));
+      advanceQuest('cast', 1, t);
+      renderUI();
+    },
+    onTeleport() { renderUI(); },
+    update(t, px, py, pz, face = 0) {
+      const dt = st.lastT < 0 ? 0 : Math.min(0.2, Math.max(0, t - st.lastT));
+      st.lastT = t;
+
+      const med = isMeditating();
+      const nearArray = pads.array && Math.hypot(px - pads.array.x, pz - pads.array.z) < 14;
+      const nearCave = pads.cave && Math.hypot(px - pads.cave.x, pz - pads.cave.z) < 14;
+      const mult = nearArray ? 3.0 : nearCave ? 2.5 : 1.0;
+
+      st.mp = Math.min(st.maxMp, st.mp + dt * (med ? 28 : 9));
+      st.hp = Math.min(st.maxHp, st.hp + dt * (med ? 14 : 3));
+      if (med) {
+        st.tuVi += dt * 16 * mult;
+        st.medAccum += dt;
+        if (st.medAccum >= 1) {
+          advanceQuest('meditate', Math.floor(st.medAccum), t);
+          st.medAccum %= 1;
+          save('rpg_tuVi', Math.floor(st.tuVi));
+        }
+      }
+
+      for (const o of orbs) {
+        const respawned = t - o.collectedAt > 45;
+        o.g.visible = respawned;
+        if (!respawned) continue;
+        o.g.position.y = o.y + Math.sin(t * 2.2 + o.phase) * 0.22;
+        o.crystal.rotation.y = t * 1.4 + o.phase;
+        o.halo.rotation.z = t * 1.1;
+        if ((px - o.x) ** 2 + (pz - o.z) ** 2 < 2.5 * 2.5) {
+          o.collectedAt = t;
+          o.g.visible = false;
+          if (o.kind === 'herb') { st.herbs += 1; save('rpg_herbs', st.herbs); }
+          else { st.stones += 1; save('rpg_stones', st.stones); }
+          st.tuVi += o.xp; save('rpg_tuVi', Math.floor(st.tuVi));
+          playChime(o.kind === 'herb' ? [659.25, 880] : [587.33, 783.99], 0.06, 0.32);
+          showToast(`${o.kind === 'herb' ? '🌿' : '◈'} Thu thập ${o.label} (+${o.xp} Tu Vi)`);
+          advanceQuest('collect', 1, t);
+        }
+      }
+
+      if (Math.floor(t * 6) !== Math.floor((t - dt) * 6)) {
+        drawMinimap(px, pz, face);
+        renderUI();
+      }
+    },
+  };
+}

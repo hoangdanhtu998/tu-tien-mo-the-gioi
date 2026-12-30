@@ -1,0 +1,275 @@
+import * as THREE from 'three';
+import {performanceFor} from './combat/performance.js';
+import {RULES} from './arena/rules.js';
+import { createScene } from './render/scene.js';
+import { play, renderAt, setDraw } from './render/clock.js';
+import { TIERS } from './quality.js';
+import { makePlayer, findSpot } from './player/player.js';
+import { fetchPerson, PEOPLE } from './player/person.js';
+import { wornFace } from './player/face-store.js';
+import { makeInput } from './player/input.js';
+import { makeTrungKyTier } from './player/trung-ky.js';
+import { makeWeaponHolder, DEFAULT_WEAPON_BY_PERSON } from './player/weapons.js';
+import { CULTIVATION_REALMS, getSectTheme } from './data/cultivation.js';
+import { makeHud, nameOf } from './ui/hud.js';
+import { makeSpellPreview } from './ui/spell-preview.js';
+import { PLACES } from './world/place-list.js';
+import { makeFight, makeFightView, sectOfPerson } from './combat/fight.js';
+import { makeFx } from './fx/engine.js';
+import { makeSheetFx } from './fx/tho-sheet.js';
+import { makeRockRise } from './fx/tho-rock.js';
+import { makeSpellPass } from './fx/pass.js';
+import { SPELLS } from './fx/spells.js';
+import { MOVES } from './combat/moves.js';
+import { makeIceSpikes } from './fx/bang-spikes.js';
+import { makeSpectacle } from './fx/spectacle.js';
+import { makeGameRpg } from './world/game-rpg.js';
+import { STYLES } from './combat/styles.js';
+import { effectFor } from './fx/families.js';
+import { attachAdminClient } from './data/admin-store.js';
+
+const params = new URLSearchParams(location.search), canvas = document.getElementById('view');
+const kept = (store, k) => { try { return store.getItem(k); } catch { return null; } }, keep = (store, k, v) => { try { store.setItem(k, v); } catch { /* private mode: play on without saving */ } };
+const tier = [params.get('q'), kept(localStorage, 'quality'), 'medium'].find((q) => q && TIERS[q]);
+const still = params.has('t'), who = params.get('who'), walking = who !== null || (!still && !params.has('tour') && !params.has('place'));
+const person = [params.get('p'), kept(localStorage, 'person'), 'lang-tieu'].find((id) => PEOPLE.some(([k]) => k === id)), coming = walking ? Promise.all([fetchPerson(person), wornFace(person)]) : null;
+if(walking&&!who&&params.has('arena')){
+  const [{enterArena},[body,face]]=await Promise.all([import('./arena/game.js'),coming]);
+  enterArena({canvas,body,face,person,tier,params});
+}else{
+const world = createScene(canvas, tier, params.get('place'), walking, params.get('weather'));
+
+if (!walking) {                                              // scenery only: the camera path, or one frame of it
+  setDraw(world.draw);
+  if (still) { const t = Number(params.get('t')) || 0; renderAt(t); addEventListener('resize', () => { world.resize(); renderAt(t); }); } else { addEventListener('resize', world.resize); play(0); }
+} else {
+  const [body, face] = await coming, saved = JSON.parse(kept(sessionStorage, 'at') ?? 'null'), startT = saved?.t ?? 0; try { sessionStorage.removeItem('at'); } catch { /* nothing kept */ }
+  const start = who ? findSpot(who).at : saved ?? findSpot('square/spawn').at, me = makePlayer(world, start, body), look = (at) => (cam) => { me.follow.pose(cam); return at; }; if (face) me.body.wear(face);
+  if (still) {
+    const t = Number(params.get('t')) || 0, n = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
+    setDraw((s) => { const at = me.still({ t: s, id: who, pose: params.get('pose') ?? 'stand', phase: n('ph', 0.1), yaw: n('yaw', 0.6), pitch: n('pitch', 0.12), reach: n('reach', 5.4), look: params.get('mood') }); world.draw(s, look(at)); }); renderAt(t);
+  } else {
+    let now = 0, target = null, rpg = null;
+    // Instant Teleport ("Bấm là Tele đi!") to any Open World landmark!
+    const teleportTo = (p) => {
+      const dest = findSpot(p.id).at;
+      const st = me.mover.state;
+      if (st.seat) me.mover.stand();
+      st.x = dest.x; st.z = dest.z; st.y = world.walk.groundAt(dest.x, dest.z); st.face = dest.face; st.v = 0;
+      me.follow.state.yaw = dest.face;
+      me.body.soft.reset();
+      target = null;
+      hud.menu(false);
+      hud.say(`✦ Đã truyền tống tới ${nameOf(p)}`, now);
+      rpg?.onTeleport(p.id, now);
+    };
+    const travel = (p) => teleportTo(p);
+    const act = () => { if (me.mover.state.seat) me.mover.stand(); else { const s = me.seatNear(); if (s) me.mover.sitOn(s); } };
+    const keepPlace = () => { const s = me.mover.state, at = s.seat?.back ?? s; keep(sessionStorage, 'at', JSON.stringify({ x: at.x, z: at.z, face: at.face, t: now })); };
+    const hud = makeHud({ travel, act, tier, mood: me.setMood, talk: () => { const f = me.body.face; f.talk(!f.talking); return f.talking; }, workshop: () => { keepPlace(); location.href = `./nhan-vat.html?p=${person}`; }, sects: () => { keepPlace(); location.href = `./mon-phai.html?p=${person}`; }, fpsOn: params.has('fps'), setTier(q) {
+      if (q === tier) return; const u = new URL(location.href); keep(localStorage, 'quality', q); keepPlace();
+      u.searchParams.delete('q'); u.searchParams.delete('who'); history.replaceState(null, '', u); location.reload();
+    } });
+    const arena=document.createElement('button');
+    arena.textContent='Đấu trường · Tiên Cảnh';
+    arena.onclick=()=>{keepPlace();const url=new URL(location.href);url.searchParams.set('arena','1');url.searchParams.set('p',person);location.href=url.href;};
+    const adminBtn=document.createElement('button');
+    adminBtn.textContent='Admin';
+    adminBtn.onclick=()=>{window.open('./admin.html','_blank');};
+    const assetsBtn=document.createElement('button');
+    assetsBtn.textContent='Kho Assets';
+    assetsBtn.onclick=()=>{keepPlace();location.href='./assets.html';};
+    const top=document.querySelector('.hud .top');
+    top.append(arena,assetsBtn,adminBtn);
+    const travelList=top.querySelector('.list');
+    const visibility=()=>{const open=travelList.classList.contains('open');arena.hidden=open;assetsBtn.hidden=open;adminBtn.hidden=open;};
+    new MutationObserver(visibility).observe(travelList,{attributes:true,attributeFilter:['class']});
+    attachAdminClient({
+      getTelemetry:()=>({
+        name:person,sect:sectOfPerson(person),mode:'Thế Giới Mở',
+        location:`(${Math.round(me.mover.state.x)}, ${Math.round(me.mover.state.z)})`,
+        realm:'Du Hành',hp:160,maxHp:160,damage:0,kills:0,
+      }),
+      onConfig(cfg){if(cfg.weather)world.setWeather(cfg.weather);},
+      onCommand(cmd){
+        if(cmd.type==='tele-world'){const p=PLACES.find(x=>x.id===cmd.placeId);if(p)teleportTo(p);}
+        else if(cmd.type==='tele-arena'){keepPlace();const url=new URL(location.href);url.searchParams.set('arena','1');url.searchParams.set('p',person);location.href=url.href;}
+        else if(cmd.type==='announce'&&cmd.text){hud.say('✦ Thiên Đạo: '+cmd.text,now);}
+      },
+    });
+    // ?mon= lets the player try a sect that does not have its own character yet.
+    const sect = Object.hasOwn(SPELLS, params.get('mon')) ? params.get('mon') : sectOfPerson(person);
+    let realmLevel = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, Number(kept(localStorage, 'rpg_realm')) || 0));
+    const trungKy = makeTrungKyTier(me.body.world, sect, person);
+    world.scene.add(trungKy.root);
+    const weaponFx = makeWeaponHolder(me.body.world);
+    weaponFx.setWeapon(kept(localStorage, 'weaponId') || DEFAULT_WEAPON_BY_PERSON[person] || 'mac-van-but');
+    weaponFx.setStance(kept(localStorage, 'weaponStance') || 'hand');
+    world.scene.add(weaponFx.root);
+    me.body.setOutfitDye(kept(localStorage, 'outfitDye') || 'original');
+    const applyWorldRealm = (lvl) => {
+      realmLevel = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, lvl | 0));
+      keep(localStorage, 'rpg_realm', String(realmLevel));
+      trungKy.setRealmLevel(realmLevel);
+      me.body.setRealm(realmLevel, getSectTheme(sect).primary);
+    };
+    applyWorldRealm(realmLevel);
+
+    // Real Playable Xianxia RPG Gameplay Loop (HP/Linh Lực/Tu Vi, Collectibles, Meditation, Quests, Alchemy, Mini-Map, 3D Breakthrough!)
+    rpg = makeGameRpg({
+      scene: world.scene,
+      personId: person,
+      sectId: sect,
+      getRealm: () => realmLevel,
+      setRealm: (lvl) => applyWorldRealm(lvl),
+      isMeditating: () => !!me.mover.state.seat,
+      toggleMeditate: () => {
+        const st = me.mover.state;
+        if (st.seat) { me.mover.stand(); hud.say('✦ Kết thúc tọa thiền', now); }
+        else {
+          const y = world.walk.groundAt(st.x, st.z);
+          me.mover.sitOn({ x: st.x, y, z: st.z, face: st.face, kind: 'meditate', back: { x: st.x, z: st.z, face: st.face } });
+          hud.say('🧘 Tọa thiền hấp thụ linh khí thiên địa...', now);
+        }
+      },
+      onBreakthroughFx: () => {
+        const st = me.mover.state;
+        spectacle.onCast({ ox: st.x, oz: st.z, tx: st.x, tz: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
+        spectacle.onImpact({ x: st.x, z: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
+      },
+      say: (msg, t) => hud.say(msg, t ?? now),
+    });
+
+    // Luminous 4-Point Twinkling Spirit Fireflies & Golden Blossom Sparkles in Open World (deterministic time t)
+    const MOTE_N = tier === 'low' ? 48 : 112;
+    const motePos = new Float32Array(MOTE_N * 3);
+    const moteSeed = new Float32Array(MOTE_N * 3);
+    for (let i = 0; i < MOTE_N; i++) {
+      moteSeed[i * 3]     = (i * 1.6180339) % 1;
+      moteSeed[i * 3 + 1] = (i * 2.7182818) % 1;
+      moteSeed[i * 3 + 2] = (i * 3.1415926) % 1;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    moteGeo.setAttribute('aSeed', new THREE.BufferAttribute(moteSeed, 3));
+    const uMoteCenter = { value: new THREE.Vector3() };
+    const uMoteCol = { value: new THREE.Color(getSectTheme(sect).primary).lerp(new THREE.Color('#f6d488'), 0.55) };
+    const moteMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: world.U.uTime, uCenter: uMoteCenter, uCol: uMoteCol },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aSeed;
+        uniform float uTime;
+        uniform vec3 uCenter;
+        varying float vTw;
+        void main() {
+          float ang = aSeed.x * 6.2831853 + uTime * (0.04 + aSeed.z * 0.05);
+          float rad = 1.6 + aSeed.y * 13.5;
+          float px = uCenter.x + cos(ang) * rad + sin(uTime * 0.6 + aSeed.x * 18.0) * 0.55;
+          float pz = uCenter.z + sin(ang) * rad + cos(uTime * 0.5 + aSeed.y * 18.0) * 0.55;
+          float py = uCenter.y + 0.35 + mod(aSeed.z * 4.8 + uTime * (aSeed.y > 0.45 ? 0.16 : -0.14), 4.8);
+          vTw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (2.6 + aSeed.y * 3.8) + aSeed.x * 31.4), 2.0);
+          vec4 mv = modelViewMatrix * vec4(px, py, pz, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp((16.0 + aSeed.y * 14.0) * (6.5 / max(1.5, -mv.z)), 4.0, 34.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uCol;
+        varying float vTw;
+        void main() {
+          vec2 q = gl_PointCoord - 0.5;
+          float r = length(q) * 2.0;
+          if (r > 1.0) discard;
+          float core = exp(-r * r * 14.0);
+          float rays = exp(-abs(q.x) * 22.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 22.0) * exp(-abs(q.x) * 5.0);
+          float a = (core * 1.15 + rays * 0.9 + pow(max(0.0, 1.0 - r), 2.5) * 0.4) * vTw;
+          vec3 col = mix(uCol, vec3(1.0, 0.98, 0.92), clamp(core * 0.8 + rays * 0.4, 0.0, 1.0));
+          gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+        }`,
+    });
+    const worldMotes = new THREE.Points(moteGeo, moteMat);
+    worldMotes.frustumCulled = false;
+    world.scene.add(worldMotes);
+    const updateWorldMotes = (_t, cx, cy, cz) => { uMoteCenter.value.set(cx, cy, cz); };
+
+    const fight = makeFight(sect), fightView = makeFightView(), effects = [];
+    const pass = makeSpellPass(world.renderer, {
+      mobile: navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 0 && Math.min(innerWidth,innerHeight) <= 540),
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      low:tier==='low',
+      bloom: params.get('bloom') !== '0',
+    });
+    const spectacle = makeSpectacle(tier === 'low');
+    pass.scene.add(spectacle.group);
+    let feet = { x: 0, y: 0, z: 0 };
+    function fxFor(id, move) {
+      if (move.vfx === 'bang') return makeIceSpikes(feet, world.scene, now);
+      if (move.vfx === 'tho') {
+        if (params.get('tho') === 'sheet') return makeSheetFx(feet, world.scene, world.camera, now);
+        if (params.get('tho') === 'code') return makeRockRise(feet, world.scene, now);
+        id = 'hoang-phong-coc';
+      }
+      const school = SPELLS[id];
+      if (school && Object.hasOwn(school.forms, move.vfx)) {
+        const spec = MOVES[id].find(m => m.vfx === move.vfx);
+        const action=performanceFor(RULES[move.vfx]);
+        me.cast(spec, school.forms[move.vfx], now, action);
+        const face = me.mover.state.face;
+        const rm = CULTIVATION_REALMS[realmLevel] || CULTIVATION_REALMS[0];
+        const spellColor = STYLES[move.vfx]?.body ?? school.palette[0];
+        rpg?.onCast(spec?.dmg || 2, now);
+        spectacle.onCast({
+          ox: feet.x, oz: feet.z,
+          tx: feet.x + Math.sin(face) * 4.5, tz: feet.z + Math.cos(face) * 4.5,
+          face, power: (spec?.dmg || 2) + (rm.powerBonus || 0),
+          vfxScale: rm.vfxScale || 1.0, color: spellColor, t: now,
+        });
+        return school.make({ ...feet, action, reduced:pass.status.reduced, move: spec, bones: me.body.world, face }, pass.scene, now);
+      }
+      return makeFx(effectFor(id, move), feet, world.scene, now);
+    }
+    function spawn(id, move) {
+      // Retire only old visuals when casts overlap. Combat and damage are unchanged.
+      if (effects.length >= pass.maxCasts) effects.shift().dispose();
+      effects.push(fxFor(id, move));
+    }
+    const launch = fired => { for (const move of fired) spawn(sect, move); };
+    makeSpellPreview({ sect, spawn, weather: params.get('weather'), chooseWeather: world.setWeather, closeTravel: () => hud.menu(false) });
+
+    // Sleek Clickable J K L U I O Combo Dock at bottom-center (positioned above contextual sit/meditate button!)
+    const comboDock = document.createElement('div');
+    comboDock.style.cssText = 'position:fixed;left:50%;bottom:max(66px,calc(env(safe-area-inset-bottom) + 54px));transform:translateX(-50%);display:flex;gap:6px;z-index:16;pointer-events:auto';
+    for (const [k, lbl] of [['J', 'Đánh'], ['K', 'Trọng'], ['L', 'Kỹ'], ['U', 'Hất'], ['I', 'Lướt'], ['O', 'Kết']]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = `<b style="color:#f4d68c">${k}</b> <span style="font-size:11px;opacity:.85">${lbl}</span>`;
+      b.style.cssText = 'background:rgba(16,20,28,.76);color:#f1ece0;border:1px solid rgba(226,201,143,.45);border-radius:4px;padding:7px 11px;font:13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(4px)';
+      b.onclick = () => launch(fight.press(k, now));
+      comboDock.append(b);
+    }
+    document.body.append(comboDock);
+    const read = makeInput(canvas, { drag: me.follow.drag, zoom: me.follow.zoom, act, menu: () => hud.menu(), fps: () => hud.fps(), combo: (k) => launch(fight.press(k, now)) }), dir = { x: 0, z: 0 };
+    const want = () => { const i = read(), y = me.follow.state.yaw; if (!i.x && !i.y) return null; dir.x = Math.sin(y) * i.y - Math.cos(y) * i.x; dir.z = Math.cos(y) * i.y + Math.sin(y) * i.x; return dir; };
+    setDraw((t) => {
+      now = t; const at = me.update(t, want); feet = { x: at.x, y: at.y, z: at.z };
+      me.body.uniforms.uDrench.value.z = t;
+      trungKy.update(t, me.mover.state.v > 0.25);
+      weaponFx.update(t);
+      spectacle.update(t, me.body.world, effects.length > 0);
+      rpg?.update(t, at.x, at.y, at.z, me.mover.state.face);
+      updateWorldMotes(t, at.x, at.y, at.z);
+      for (let k = effects.length - 1; k >= 0; k--) if (!effects[k].update(t)) { effects[k].dispose(); effects.splice(k, 1); }
+      if (target && !me.mover.travelling) target = null;
+      launch(fight.update(t)); fightView.draw(fight.view(t));
+      world.draw(t, look(at), pass);
+      hud.frame(t, { target, action: me.mover.state.seat ? 'Đứng dậy' : me.mover.travelling ? null : me.seatNear()?.label });
+    });
+    addEventListener('resize', world.resize);
+    window.__play = { me, travel, PLACES, frame: renderAt, effects, feetOf: () => feet, scene: world.scene, pass, spawn };
+    if (!params.has('hold')) play(startT);
+  }
+}
+if (params.has('probe')) window.__world = world;   // for tests/probe.mjs
+}
+window.__ready = true;

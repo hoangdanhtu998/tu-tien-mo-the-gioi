@@ -1,0 +1,327 @@
+// One person from art/people: a mesh made by formulas, moved by seventeen bones, a few dozen soft points and a face that moves. One draw call.
+// Bind pose stands at the origin looking toward +z, metres, the person's left is +x.
+import * as THREE from 'three';
+import { litMaterial, shadowMaterial, U } from '../world/air.js';
+import { BONES } from './bones.js';
+import { makeSoft } from './soft.js';
+import { makeFace } from './face.js';
+import { OUTFIT_DYE_MAP } from './wardrobe.js';
+import { SURFACE } from '../timing.js';
+
+export const PEOPLE = [
+  ['lang-tieu', 'Hàn Mặc · Bạch Y Kiếm Tiên'],
+  ['thanh-lien-kiem', 'Tô Thanh Liên · Trúc Lâm Kiếm Quân'],
+  ['loi-de-kiem', 'Lôi Đế · Tử Tiêu Kiếm Hoàng'],
+  ['bach-huyet-nu', 'Bạch Tuyết · Băng Liên Tiên Tử'],
+  ['cuu-vi-yeu-co', 'Bạch Ly · Cửu Vĩ Yêu Cơ'],
+  ['u-minh-nu', 'Hồ U Liên · Quỷ Linh U Nữ'],
+  ['kim-dan-de', 'Lý Đan Dương · Hoàng Kim Đạo Tôn'],
+  ['nguyen-anh-ma', 'Huyết Nguyệt · Nguyên Anh Ma Tôn'],
+  ['hoa-than-nu', 'Phượng Cửu Ca · Hóa Thần Thần Nữ'],
+  ['dai-thua-ton', 'Cửu Thiên · Đại Thừa Đế Tôn'],
+  ['thuy-vu', 'Vũ Thủy · Thanh Hư Môn'],
+];
+const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}`;
+
+/** Fetch and unpack one person's files. */
+export async function fetchPerson(id) {
+  const tex = new THREE.TextureLoader(), [buf, col, nor, face] = await Promise.all([fetch(url(id, '.bin')).then((r) => { if (!r.ok) throw new Error(`${id}.bin: ${r.status}`); return r.arrayBuffer(); }), ...['-col.webp', '-nor.webp', '-face.webp'].map((e) => tex.loadAsync(url(id, e)))]);
+  const size = new Uint32Array(buf, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, size))), base = 4 + size, geo = {};
+  col.colorSpace = face.colorSpace = THREE.SRGBColorSpace; for (const x of [col, nor, face]) { x.anisotropy = 4; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; }
+  for (const [name, e] of Object.entries(head.lod)) {
+    const g = new THREE.BufferGeometry(), arr = (k, T) => new T(buf.slice(base + e[k][0], base + e[k][0] + e[k][1] * T.BYTES_PER_ELEMENT)), pos = arr('pos', Int16Array), alt = arr('alt', Int16Array), P = new Float32Array(e.n * 3), A = new Float32Array(e.n * 4), M = new Uint8Array(e.n), s = head.span / 32767;
+    for (let i = 0; i < e.n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = pos[i * 4 + k] * s; A[i * 4 + k] = alt[i * 4 + k] * s; } M[i] = pos[i * 4 + 3]; A[i * 4 + 3] = alt[i * 4 + 3]; }
+    const put = (k, a, n, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); put('position', P, 3); put('alt', A, 4); put('mat', M, 1); put('normal', arr('nrm', Int8Array), 4, true); put('altN', arr('altn', Int8Array), 4, true); put('uv', arr('uv', Uint16Array), 2, true);
+    put('bi', arr('bi', Uint8Array), 4); put('bw', arr('bw', Uint8Array), 4, true); put('si', arr('si', Uint8Array), 4); put('sw', arr('sw', Uint8Array), 4, true); g.setIndex(new THREE.BufferAttribute(arr('idx', Uint16Array), 1)); geo[name] = g;
+  }
+  return { id, head, geo, col, nor, face };
+}
+
+const VERT_PARS = /* glsl */`attribute vec4 bi, bw, alt, si, sw; attribute vec3 altN; attribute float mat; uniform mat4 uBones[${N}]; uniform vec4 uSoft[${SOFT}]; uniform float uFold, uGender, uAge; uniform vec4 uExB; uniform vec4 uMouth; uniform vec4 uMorphA; uniform vec4 uMorphB;`;
+const VERT = /* glsl */`mat4 bm = uBones[int(bi.x)]*bw.x + uBones[int(bi.y)]*bw.y + uBones[int(bi.z)]*bw.z + uBones[int(bi.w)]*bw.w; float fd = uFold*alt.w*step(mat, 4.5); vec3 p0 = position;
+    // Balanced Golden-Ratio Donghua build + Future-Ready Age (0=Youth,1=YoungAdult,2=Mature,3=Elder) & Gender Morphs
+    {
+      float g = uGender;
+      float isYouth = clamp(1.0 - uAge, 0.0, 1.0);
+      float isMature = clamp(1.0 - abs(uAge - 2.0), 0.0, 1.0);
+      float isElder = clamp(uAge - 2.0, 0.0, 1.0);
+      float shoulderBand = exp(-pow((p0.y - 1.36) / 0.14, 2.0));
+      float waistBand = exp(-pow((p0.y - 1.06) / 0.12, 2.0));
+      float hipBand = exp(-pow((p0.y - 0.86) / 0.14, 2.0));
+      float headMask = smoothstep(1.48, 1.58, p0.y);
+      p0.x *= (1.00 + g * (0.048 * shoulderBand - 0.016 * hipBand) + max(-g, 0.0) * (-0.068 * waistBand + 0.036 * hipBand)) * (1.0 - 0.055 * isYouth + 0.052 * isMature * shoulderBand - 0.025 * isElder);
+      p0.z *= (1.00 + g * (0.026 * shoulderBand) + max(-g, 0.0) * (-0.046 * waistBand + 0.026 * hipBand)) * (1.0 - 0.045 * isYouth + 0.040 * isMature * shoulderBand);
+      if (isYouth > 0.01 && headMask > 0.01) {
+        // Youthful slightly fuller head-to-body proportion
+        p0.xz = mix(p0.xz, p0.xz * (1.0 + 0.065 * isYouth), headMask);
+      }
+      if (mat > 4.5) {
+        // Clean balanced oval face + Where Winds Meet 3D Bone-Structure Morphs (uMorphA/uMorphB)
+        float frM = smoothstep(0.0, 0.045, alt.z);
+        float ax = abs(alt.x), ay = alt.y, sx = sign(alt.x);
+        float jawBand = smoothstep(1.62, 1.54, p0.y);
+        p0.x *= (0.985 + max(g, 0.0) * 0.02 * jawBand) * (1.0 - uMorphB.w * 0.075 * jawBand);
+        // uMorphA.x: Jaw Width | uMorphA.y: Chin Length/Height | uMorphA.z: Cheekbone Fullness | uMorphA.w: Nose Width
+        float mJaw = exp(-dot(vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026), vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026)));
+        p0.x += sx * uMorphA.x * 0.0085 * mJaw;
+        float mChin = exp(-dot(vec2(ax / 0.026, (ay - 1.544) / 0.020), vec2(ax / 0.026, (ay - 1.544) / 0.020)));
+        p0.y -= uMorphA.y * 0.0080 * mChin;
+        p0.z += uMorphA.y * 0.0045 * mChin * frM;
+        float mCheek = exp(-dot(vec2((ax - 0.036) / 0.022, (ay - 1.608) / 0.020), vec2((ax - 0.036) / 0.022, (ay - 1.608) / 0.020)));
+        p0.x += sx * uMorphA.z * 0.0065 * mCheek;
+        p0.z += uMorphA.z * 0.0055 * mCheek * frM;
+        float mNoseW = exp(-dot(vec2(ax / 0.015, (ay - 1.602) / 0.014), vec2(ax / 0.015, (ay - 1.602) / 0.014))) * frM;
+        p0.x += sx * uMorphA.w * 0.0042 * mNoseW;
+        // uMorphB.x: Nose Bridge Height | uMorphB.y: Lip Fullness | uMorphB.z: Brow Ridge Depth
+        float mNoseB = exp(-dot(vec2(ax / 0.012, (ay - 1.622) / 0.024), vec2(ax / 0.012, (ay - 1.622) / 0.024))) * frM;
+        p0.z += uMorphB.x * 0.0065 * mNoseB;
+        float mLip = exp(-dot(vec2(ax / 0.018, (ay - uMouth.x) / 0.012), vec2(ax / 0.018, (ay - uMouth.x) / 0.012))) * frM;
+        p0.z += uMorphB.y * 0.0052 * mLip;
+        float mBrow = exp(-dot(vec2((ax - 0.024) / 0.022, (ay - 1.648) / 0.013), vec2((ax - 0.024) / 0.022, (ay - 1.648) / 0.013))) * frM;
+        p0.z += uMorphB.z * 0.0050 * mBrow;
+      }
+      p0.y *= (1.0 + g * 0.020) * (1.0 - 0.085 * isYouth + 0.035 * isMature + 0.010 * isElder);
+    }
+    if (mat > 4.5) {                                                          // chin follows the open mouth, cheeks lift with a smile
+      float fr = smoothstep(0.0, 0.05, alt.z); p0.y -= uExB.y*0.0095*smoothstep(uMouth.x+0.004, uMouth.x-0.012, alt.y)*fr;
+      vec2 ck = (vec2(abs(alt.x), alt.y) - vec2(0.036, uMouth.x+0.026))/0.016; p0 += vec3(sign(alt.x)*0.0012, 0.0014, 0.0030)*max(uExB.x, 0.0)*exp(-dot(ck, ck))*fr;
+    }
+    transformed = mix((bm*vec4(p0,1.0)).xyz, (uBones[0]*vec4(alt.xyz,1.0)).xyz, fd) + uSoft[int(si.x)].xyz*sw.x + uSoft[int(si.y)].xyz*sw.y + uSoft[int(si.z)].xyz*sw.z + uSoft[int(si.w)].xyz*sw.w;`;
+/** The face picture, bent by the mood. Works backward: for a point of the face, where in the resting picture its colour comes from. */
+const FACE_PARS = /* glsl */`
+uniform vec3 uDrench;
+uniform float uGender, uAge, uRealm, uDyeMode;
+uniform vec3 uRealmCol, uDyeMain, uDyeTrim;
+uniform sampler2D tCol, tNor, tFace; uniform vec4 uFEye, uMouth, uExA, uExB, uExC, uPlane; uniform vec3 uSkin; uniform float uFaceOn;
+vec4 facePix(vec2 p) {
+  float s = p.x < 0.0 ? -1.0 : 1.0, my = uMouth.x, lw = uMouth.y, by = uMouth.z; vec2 q = vec2(abs(p.x), p.y), uv0 = (p - vec2(0.0, uPlane.x))/uPlane.y*0.5 + 0.5, gx = dFdx(uv0), gy = dFdy(uv0);
+  vec2 k = (q - vec2(lw, my))/vec2(0.0115, 0.0100); q -= vec2(0.0036, 0.0050)*uExB.x*exp(-dot(k, k));                       // corners of the mouth
+  k = vec2(q.x, q.y-my)/0.019; q.x *= 1.0 + 0.55*uExC.y*exp(-dot(k, k));                                                     // pursed lips
+  float sh = sqrt(max(1.0 - pow(q.x/(lw*0.93), 2.0), 0.0)), up = 0.0014*uExB.y*sh, dn = 0.0112*uExB.y*sh, d = q.y - my, hole = -1.0;
+  if (d >= 0.0) { if (d < up) hole = (up-d)/(up+dn); else q.y -= up*exp(-(d-up)/0.006); } else { if (-d < dn) hole = (up-d)/(up+dn); else q.y += dn*exp(-(-d-dn)/0.015); }
+  if (hole >= 0.0 && up+dn > 0.0006) {
+    vec3 c = mix(vec3(0.105,0.022,0.020), vec3(0.300,0.075,0.070), smoothstep(0.55, 1.0, hole)); float teeth = (1.0-smoothstep(0.24,0.32,hole*(1.0+0.3*pow(q.x/lw,2.0))))*(1.0-smoothstep(0.62,0.80,q.x/lw))*smoothstep(0.10,0.35,uExB.y);
+    c = mix(c, vec3(0.700,0.660,0.600), teeth); return vec4(c*(0.55+0.45*smoothstep(0.0,0.22,hole)), 1.0);
+  }
+  float inner = 1.0 - smoothstep(0.012, 0.046, q.x), wb = exp(-pow((q.y-by-0.003)/0.0105, 2.0))*(1.0-smoothstep(0.056, 0.068, q.x)); q.y -= (0.0048*uExB.z + uExB.w*(0.0022 - 0.0068*inner))*wb; q.x += 0.0020*max(uExB.w, 0.0)*inner*wb;     // brows
+  float e = (q.x-uFEye.x)/uFEye.z, h = uFEye.w, line = uFEye.y + uMouth.w*e + 0.0010*pow(max(e, 0.0), 2.0) - 0.0011*smoothstep(-0.55, -1.0, e), y = q.y - line, a = max(1.0 - pow(abs(e), 2.1), 0.0);
+  float U = h*pow(a, 0.58)*(1.0-0.1*e), L = -h*uPlane.z*pow(a, 0.72)*(1.0+0.3*e), sq = clamp(uExC.x, 0.0, 1.0)*0.45, C = mix(U, L*0.80, clamp(uExA.x, -0.3, 1.0)), D = mix(L, U*0.35, sq);
+  if (abs(e) < 1.0) {
+    const float R = 0.0100, R2 = 0.0065;
+    if (y > C && y < U+R) y = U + (y-C)*R/(U+R-C); else if (y < D && y > L-R2 && C > D) y = L - (D-y)*R2/(D-L+R2);
+    float mid = (U+L)*0.5, o = 1.0 - max(abs(e), abs(y-mid)/max((U-L)*0.5, 1e-5)), m = smoothstep(0.0, 0.55, o); q.x -= s*uExA.z*0.0052*m; y -= uExA.w*0.0026*m; q.y = line + y;                                                // lids, then the direction of the eyes
+  }
+  return textureGrad(tFace, (vec2(s*q.x, q.y) - vec2(0.0, uPlane.x))/uPlane.y*0.5 + 0.5, gx, gy);
+}`;
+const SURF = (studio) => /* glsl */`
+      float m = floor(vM + 0.5); vec3 vv = normalize(vW - uEye); wn = normalize(vN); if (dot(wn, vv) > 0.0) wn = -wn;
+      vec4 base = texture2D(tCol, vT); vec3 nr = texture2D(tNor, vT).rgb, c = base.rgb; float trim = clamp(base.a*2.0-1.0, 0.0, 1.0);
+      vec3 tanT = vec3(1.0, 0.0, 0.0), tanS = vec3(0.0, 1.0, 0.0);
+      { vec3 a = dFdx(vW), b = dFdy(vW); vec2 g = dFdx(vT), j = dFdy(vT); float det = g.x*j.y - g.y*j.x; if (abs(det) > 1e-12) { tanT = normalize((a*j.y - b*g.y)*sign(det)); tanS = normalize((b*g.x - a*j.x)*sign(det)); vec2 n2 = (nr.rg*2.0-1.0)*1.15; wn = normalize(wn + tanT*n2.x - tanS*n2.y); } }
+      // Tactile procedural micro-normal relief for Hair (1), Forged Metal (3), and Woven Silk Brocade (2/4) — kills smooth plastic look!
+      if (m > 0.5 && m < 4.5) {
+        if (m < 1.5) {
+          float hs = sin(320.0 * vT.x + nr.r * 8.0 + sin(vT.y * 24.0) * 2.4);
+          wn = normalize(wn + tanT * (hs * 0.20));
+        } else if (m > 2.5 && m < 3.5) {
+          // Hand-hammered antique metal & engraved cloud-scroll micro-relief
+          float h1 = sin(vT.x * 160.0 + sin(vT.y * 120.0) * 2.2) * cos(vT.y * 150.0 - sin(vT.x * 110.0) * 2.0);
+          float h2 = sin(vT.x * 380.0 - vT.y * 340.0 + nr.r * 6.0);
+          float engrave = sin(vT.x * 64.0 + sin(vT.y * 42.0) * 2.5) * cos(vT.y * 58.0);
+          wn = normalize(wn + tanT * (h1 * 0.22 + h2 * 0.10 + engrave * 0.16) + tanS * (h1 * 0.18 - engrave * 0.14));
+        } else {
+          // Dual-scale slubbed raw-silk twill weave + embossed jacquard cloud-brocade + raised gold bullion trim!
+          float slubX = sin(vT.x * 155.0 + nr.r * 5.0) * 0.55 + sin(vT.x * 310.0 + vT.y * 90.0) * 0.45;
+          float slubY = sin(vT.y * 185.0 + nr.g * 5.0) * 0.55 + cos(vT.y * 340.0 - vT.x * 80.0) * 0.45;
+          float broc = sin(vT.x * 48.0 + sin(vT.y * 36.0) * 1.9) * cos(vT.y * 44.0 + cos(vT.x * 32.0) * 1.7);
+          float embRidge = sin((vT.x + vT.y) * 260.0) * trim;
+          wn = normalize(wn + tanT * (slubX * 0.16 + broc * 0.12 + embRidge * 0.24) + tanS * (slubY * 0.16 - broc * 0.10 + embRidge * 0.20));
+        }
+      }
+      if (m < 0.5 || m > 4.5) c *= uSkin;
+      if (m > 4.5) {
+        vec4 f = facePix(vF.xy);
+        float fMask = f.a * uFaceOn * smoothstep(0.18, 0.62, vF.w) * smoothstep(0.020, 0.045, vF.z);
+        c = mix(c, f.rgb, fMask);
+        // Natural human 3D facial planes (gentle 24% dome softening so real cheekbones, brow ridge & nose catch studio light!)
+        vec3 domeN = normalize(vec3(vF.x * 4.2, (vF.y - 1.610) * 2.8, 0.90));
+        wn = normalize(mix(wn, domeN, 0.24 * fMask));
+        // Living Corneal Eye Catchlights & Satin Lip Sheen (makes both painted & Image-to-Face eyes sparkle with soul!)
+        vec2 eyeRel = vec2(abs(vF.x) - uFEye.x, vF.y - uFEye.y) / max(uFEye.zw, vec2(0.003));
+        float eyeMask = (1.0 - smoothstep(0.45, 0.92, length(eyeRel))) * smoothstep(0.025, 0.055, vF.z) * (1.0 - clamp(uExA.x, 0.0, 1.0));
+        float glint1 = exp(-dot(eyeRel - vec2(0.24, 0.28), eyeRel - vec2(0.24, 0.28)) * 32.0);
+        float glint2 = exp(-dot(eyeRel - vec2(-0.26, -0.18), eyeRel - vec2(-0.26, -0.18)) * 46.0) * 0.35;
+        float corneaSpec = pow(max(0.0, dot(reflect(vv, wn), normalize(uSun + vec3(0.0, 0.25, 0.35)))), 64.0);
+        glow += (vec3(1.0, 0.97, 0.92) * (glint1 * 0.28 + glint2 * 0.16) + uSunCol * corneaSpec * 0.18) * eyeMask;
+        // Tiên Nhãn (Awakened Immortal Eyes from Nguyên Anh lvl 3+) & Forehead Tiên Ấn (from Hóa Thần lvl 4+)
+        float eyeAwaken = smoothstep(2.2, 5.5, uRealm);
+        glow += uRealmCol * (0.42 * eyeAwaken * (1.0 - smoothstep(0.18, 0.72, length(eyeRel)))) * eyeMask;
+        float markOn = smoothstep(3.4, 5.2, uRealm);
+        if (markOn > 0.01) {
+          vec2 mp = vec2(abs(vF.x), (vF.y - (uMouth.z + 0.016)) * 0.62);
+          float diamond = max(mp.x * 1.45 + mp.y, mp.x * 0.65 + abs(mp.y) * 1.35);
+          float mark = (1.0 - smoothstep(0.0032, 0.0068, diamond)) * smoothstep(0.032, 0.062, vF.z);
+          float haloM = exp(-dot(mp, mp) * 28000.0) * smoothstep(0.032, 0.062, vF.z);
+          glow += mix(uRealmCol, vec3(1.0, 0.92, 0.68), 0.45) * (mark * 1.45 + haloM * 0.55) * markOn;
+        }
+        // Subtle natural lip satin moisture & delicate female peach-rose blush
+        vec2 lipRel = vec2(abs(vF.x) / max(uMouth.y, 0.005), (vF.y - uMouth.x) / 0.009);
+        float lipMask = (1.0 - smoothstep(0.5, 1.0, length(lipRel))) * smoothstep(0.025, 0.055, vF.z);
+        float fem = clamp(-uGender, 0.0, 1.0);
+        c = mix(c, c * vec3(1.10, 0.88, 0.90) + vec3(0.04, 0.0, 0.008), lipMask * fem * 0.32);
+        vec2 cheekRel = vec2(abs(vF.x) - uFEye.x * 1.08, vF.y - (uFEye.y + uMouth.x) * 0.5) / vec2(0.022, 0.016);
+        float cheekMask = exp(-dot(cheekRel, cheekRel) * 1.8) * smoothstep(0.022, 0.052, vF.z);
+        c = mix(c, c * vec3(1.05, 0.95, 0.96) + vec3(0.02, 0.0, 0.004), cheekMask * fem * 0.28);
+        glow += vec3(0.95, 0.72, 0.68) * pow(max(0.0, dot(reflect(vv, wn), uSun)), 18.0) * (0.18 + 0.14 * fem) * lipMask;
+      }
+      if (m < 0.5 || m > 4.5) {
+        // Pre-integrated warm Skin Subsurface Scattering + Where Winds Meet Cool-Blue Wuxia Rim Light
+        float dl = dot(wn, uSun);
+        float sssWrap = exp(-pow((dl - 0.08) * 2.2, 2.0));
+        float skinRim = pow(max(0.0, 1.0 - abs(dot(wn, vv))), 2.6);
+        glow += c * uSunCol * vec3(0.24, 0.095, 0.062) * (sssWrap * 1.15) * max(uSun.y + 0.18, 0.12);
+        glow += mix(vec3(0.55, 0.74, 1.0), uSunCol, 0.35) * skinRim * 0.26;
+      }
+      vec3 rv = reflect(vv, wn); float spec = m > 2.5 && m < 3.5 ? 1.0 : trim*0.45;
+      if (m > 0.5 && m < 1.5) { float band = pow(1.0 - abs(dot(normalize(vN), normalize(uSun - vv))), 1.0); glow += c*uSunCol*0.35*pow(1.0-band, 6.0)*max(uSun.y, 0.0); }
+      if(m>.5&&m<4.5){
+        float rim=pow(max(.0,1.-abs(dot(wn,vv))),2.7);
+        float key=max(.0,dot(wn,normalize(vec3(-.78,.53,.31))));
+        float sheen=pow(max(.00001,dot(rv,uSun)),12.);
+        float fibre=clamp(nr.b*.7+.3*nr.r,.0,1.);
+        if(m<1.5){
+          // 4A Kajiya-Kay Dual-Lobe Anisotropic Hair Shading + Fine Strand Micro-Detail
+          float strand = .5 + .5 * sin(420. * vT.x + 6.5 * nr.r + 3.2 * sin(vT.y * 28.));
+          float strandFine = .5 + .5 * sin(860. * vT.x - 4.0 * nr.g);
+          float shift = (strand - .5) * .22 + (nr.g - .5) * .18;
+          vec3 Hhair = normalize(uSun - vv);
+          vec3 T1 = normalize(vec3(wn.x * .35, 1.0, wn.z * .35) + wn * (shift - .08));
+          vec3 T2 = normalize(vec3(wn.x * .35, 1.0, wn.z * .35) + wn * (shift + .14));
+          float sinTH1 = sqrt(max(.0001, 1. - pow(dot(T1, Hhair), 2.)));
+          float sinTH2 = sqrt(max(.0001, 1. - pow(dot(T2, Hhair), 2.)));
+          float specPrimary = pow(sinTH1, 42.) * .42;
+          float specSecondary = pow(sinTH2, 16.) * .26;
+          float rootDepth = smoothstep(.18, .92, nr.b);
+          c *= (.68 + .26 * strand + .12 * strandFine) * (.78 + .22 * rootDepth);
+          glow += (vec3(.88, .92, 1.0) * specPrimary + (c * 1.45 + vec3(.14, .18, .24)) * specSecondary) * (.45 + .55 * key) * fibre;
+          glow += vec3(.28, .40, .52) * (.22 * rim + .08 * key) * fibre;
+          // Immortal Hair Tip Luster (Nguyên Anh lvl 3 -> Đại Thừa lvl 6) + Elder Silver Frost (uAge > 2)
+          float hairAsc = smoothstep(2.2, 6.0, uRealm);
+          float elderFrost = clamp(uAge - 2.0, 0.0, 1.0);
+          float tipGrad = smoothstep(1.52, 0.95, vF.y);
+          c = mix(c, vec3(0.76, 0.79, 0.84), elderFrost * (0.58 + 0.28 * strand));
+          c = mix(c, mix(c, vec3(0.84, 0.88, 0.94), 0.36) + uRealmCol * 0.16, hairAsc * tipGrad * 0.58);
+          glow += uRealmCol * rim * (0.14 + 0.34 * hairAsc) * fibre;
+        }else if(m>2.5&&m<3.5){
+          // Hand-Forged Antique Gold / Bronze / Jade Armor — hammered patina + dark engraved recesses + dual-lobe GGX gleam
+          if (uDyeMode > 0.5) {
+            float mLum = clamp(dot(c, vec3(0.299, 0.587, 0.114)) * 1.45, 0.18, 1.35);
+            c = mix(c, uDyeTrim * mLum, 0.72);
+          }
+          float engrave = 0.5 + 0.5 * sin(vT.x * 64.0 + sin(vT.y * 42.0) * 2.5) * cos(vT.y * 58.0);
+          float hammer = 0.5 + 0.5 * sin(vT.x * 160.0 + sin(vT.y * 120.0) * 2.2) * cos(vT.y * 150.0);
+          float patina = smoothstep(0.18, 0.72, engrave * 0.65 + nr.b * 0.55);
+          vec3 Hmet = normalize(uSun - vv);
+          float ndh = max(0.0, dot(wn, Hmet));
+          float ggxSharp = pow(ndh, 58.0) * (0.65 + 0.35 * hammer);
+          float ggxBroad = pow(ndh, 14.0) * 0.38;
+          // Deepen tarnished recesses so gold armor reads like museum-grade forged metalwork, NOT smooth yellow plastic!
+          c = mix(c * vec3(0.32, 0.26, 0.20), c * (0.78 + 0.34 * hammer), patina);
+          glow += mix(c * 0.85, vec3(1.0, 0.86, 0.54), 0.55) * (ggxSharp * 1.15 + ggxBroad * 0.55 + rim * 0.28) * patina * fibre;
+          glow += uRealmCol * (0.08 + 0.42 * smoothstep(1.0, 6.0, uRealm)) * (rim * 0.65 + ggxSharp * 0.45);
+        }else{
+          // Tactile Woven Imperial Silk & Jacquard Brocade — visible raw-silk slub, damask relief, dark embroidery seam & velvet sheen
+          if (uDyeMode > 0.5) {
+            float rLum = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.04, 1.0);
+            vec3 dyedMain = uDyeMain * (0.28 + 1.18 * pow(rLum, 0.85));
+            vec3 dyedTrim = uDyeTrim * (0.42 + 1.05 * pow(rLum, 0.82));
+            c = mix(dyedMain, dyedTrim, smoothstep(0.18, 0.72, trim));
+          }
+          float slub = 0.5 + 0.5 * sin(155.0 * vT.x + 4.0 * nr.r) * sin(185.0 * vT.y + 4.0 * nr.g);
+          float fineTwill = 0.5 + 0.5 * sin(360.0 * (vT.x + vT.y * 0.65) + 2.5 * nr.r);
+          float brocPattern = smoothstep(0.38, 0.78, 0.5 + 0.5 * sin(vT.x * 48.0 + sin(vT.y * 36.0) * 1.9) * cos(vT.y * 44.0 + cos(vT.x * 32.0) * 1.7));
+          float charlie = pow(max(0.0, 1.0 - abs(dot(wn, vv))), 1.95);
+          float seamAO = 1.0 - smoothstep(0.02, 0.16, trim) * (1.0 - smoothstep(0.16, 0.36, trim)) * 0.34;
+          float bullion = 0.72 + 0.52 * sin((vT.x + vT.y) * 260.0) * trim;
+          // Subtle tone-on-tone jacquard pattern + woven thread micro-contrast (stays crisp at ALL distances!)
+          c *= (0.80 + 0.26 * slub + 0.10 * fineTwill) * (0.90 + 0.18 * brocPattern) * seamAO;
+          c = mix(c, c * bullion, trim * 0.65);
+          float realmNorm = clamp(uRealm / 6.0, 0.0, 1.0);
+          float embAwaken = smoothstep(1.2, 5.0, uRealm);
+          float veinFlow = pow(max(0.0, sin(vT.y * 46.0 - uDrench.z * 1.8 + sin(vT.x * 28.0) * 1.6)), 8.0);
+          float hemGlow = trim * (0.28 + 0.85 * embAwaken) * bullion;
+          float celestialVeins = veinFlow * smoothstep(3.0, 6.0, uRealm) * (0.25 + 0.75 * charlie);
+          vec3 Hsilk = normalize(uSun - vv);
+          float silkSpec = pow(max(0.0, dot(wn, Hsilk)), mix(18.0, 44.0, trim)) * (0.14 + 0.48 * brocPattern + 0.65 * trim);
+          glow += mix(c * 0.55 + vec3(.06,.05,.07), vec3(.96,.74,.34), trim * 0.85) * (0.04 + 0.42 * charlie * (0.7 + 0.5 * brocPattern) + 0.18 * key + silkSpec) * fibre;
+          glow += uRealmCol * (charlie * realmNorm * 0.52 + hemGlow * 0.42 + celestialVeins * 0.58) * fibre;
+        }
+      }
+      if(uDrench.x+uDrench.y>0. && m>0.5 && m<4.5){
+        float front=mix(uDrench.x,uDrench.y,spec)*1.32-.16;
+        float h=1.-clamp(vF.y/1.76,.0,1.);
+        float wet=smoothstep(h-.12,h+.12,front+.07*(nr.g-.5));
+        float drip=sin(vT.x*379.+nr.g*3.)*.5+.5;
+        float track=pow(drip,7.)*pow(.5+.5*sin(vF.y*29.+uDrench.z*${(2*Math.PI/SURFACE.runoff).toFixed(5)}+drip*7.),4.);
+        c*=1.-wet*mix(.30,.058,spec);
+        glow+=wet*vec3(.48,.61,.71)*(.094+.24*spec+.32*track)*pow(max(.0,dot(rv,uSun)),mix(23.,65.,spec));
+        glow+=wet*track*vec3(.018,.027,.039);
+      }
+      diffuseColor.rgb = c; ao = mix(0.50, 1.0, nr.b)*(0.86+0.14*wn.y);
+      glow += c*spec*(mix(uHorizon, uZenith, clamp(rv.y, 0.0, 1.0))*0.55 + uSunCol*2.2*pow(max(dot(rv, uSun), 0.0), 26.0))*nr.b;
+      ${studio ? '' : 'ao *= texture2D(tNormal, mapUv(vW.xz)).b;'}
+      glow += (c + 0.006)*(uHorizon*0.7 + uZenith*0.3)*(0.12 + 0.22*uNight)*ao;      // a little sky on the figure, so it reads against the light`;
+
+/** The same surface without the open-air haze, for the studio page. */
+function plainMaterial({ key, varyings, vertPars, vert, fragPars, surf, uniforms, self, ...params }) {
+  const m = new THREE.MeshLambertMaterial(params);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${varyings}\n${vertPars}`).replace('#include <begin_vertex>', `vec3 transformed = position;\n${vert}\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 uEye, uSun, uSunCol, uHorizon, uZenith; uniform float uNight;\n${varyings}\n${fragPars}`)
+      .replace('#include <normal_fragment_maps>', `vec3 wn = vec3(0.0, 1.0, 0.0); float ao = 1.0; vec3 glow = vec3(0.0);\n${surf}\nnormal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= ao; totalEmissiveRadiance += glow;');
+  };
+  m.customProgramCacheKey = () => key; return m;
+}
+
+const FEMALE_IDS = new Set(['bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu', 'thuy', 'hoa', 'hinh-nhan', 'thoi-mien']);
+/** Build the figure. data comes from fetchPerson. */
+export function makePerson(data, { fine = true, studio = false } = {}) {
+  const { head, geo } = data, f = head.face, V4 = (...a) => ({ value: new THREE.Vector4(...a) }), uBones = { value: Array.from({ length: N }, () => new THREE.Matrix4()) }, uSoft = { value: Array.from({ length: SOFT }, () => new THREE.Vector4()) }, uFold = { value: 0 }, uGender = { value: FEMALE_IDS.has(data.id) ? -1.0 : 1.0 };
+  const uniforms = { uBones, uSoft, uFold, uGender, uAge: { value: 1.0 }, uRealm: { value: 0 }, uRealmCol: { value: new THREE.Color('#e2bd58') }, uDyeMode: { value: 0 }, uDyeMain: { value: new THREE.Color('#ffffff') }, uDyeTrim: { value: new THREE.Color('#ffffff') }, tCol: { value: data.col }, tNor: { value: data.nor }, tFace: { value: data.face }, uPlane: V4(head.plane[0], head.plane[1], 0.46, 0), uFEye: V4(f.eye[0], f.eye[1], f.half[0], f.half[1]), uMouth: V4(f.mouth[0], f.mouth[1], f.brow[1], f.half[2]), uExA: V4(), uExB: V4(), uExC: V4(), uMorphA: V4(), uMorphB: V4(), uSkin: { value: new THREE.Color(1, 1, 1) }, uFaceOn: { value: 1 } };
+  uniforms.uDrench={value:new THREE.Vector3()};
+  const varyings = 'varying vec3 vN; varying vec4 vF; varying vec2 vT; varying float vM;', make = studio ? plainMaterial : litMaterial;
+  const material = make({ key: studio ? 'person-studio' : 'person', self: true, side: THREE.DoubleSide, uniforms, varyings, vertPars: VERT_PARS, vert: `${VERT} vec3 sn = mat > 4.5 ? normalize(mix(normal, normalize((alt.xyz-vec3(0.0,1.612,-0.045))*vec3(1.0,0.75,1.0)), 0.52*smoothstep(0.02,0.06,alt.z))) : normal; vN = mix(mat3(bm)*sn, mat3(uBones[0])*altN, fd); vF = vec4(alt.xyz, normal.z); vT = uv; vM = mat;`, fragPars: FACE_PARS, surf: SURF(studio) });
+  const best = fine ? geo.full : geo.lite, mesh = new THREE.Mesh(best, material); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = shadowMaterial({ key: 'person-shadow', vertPars: VERT_PARS, vert: VERT, uniforms });
+  const world = BONES.map(() => new THREE.Matrix4()), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), L = new THREE.Matrix4(), un = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+  const soft = makeSoft(head.soft, uBones.value, uSoft), face = makeFace(uniforms.uExA, uniforms.uExB, uniforms.uExC, data.id.length * 7 + data.id.charCodeAt(1)), own = { face: data.face, eye: uniforms.uFEye.value.clone(), mouth: uniforms.uMouth.value.clone() };
+  function apply(pose) {
+    BONES.forEach(([, parent, p], i) => {
+      const o = parent < 0 ? [0, 0, 0] : BONES[parent][2]; at.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (parent < 0) { at.y += pose.lift; at.z += pose.shift ?? 0; }
+      L.compose(at, pose.turn[i], one); world[i].multiplyMatrices(parent < 0 ? pose.root : world[parent], L); uBones.value[i].multiplyMatrices(world[i], un[i]);
+    });
+    uFold.value = pose.fold;
+  }
+  /** Wear another face: { texture, skin: [r, g, b] gains, eye: [x, y, half width, height], low: depth of the lower lid, mouth: [y, half width, brow height, slant of the eyes] }. null takes it off. */
+  function wear(w) {
+    uniforms.tFace.value = w?.texture ?? own.face; uniforms.uSkin.value.setRGB(...(w?.skin ?? [1, 1, 1])); uniforms.uPlane.value.z = w?.low ?? 0.46; uniforms.uFEye.value.copy(own.eye); uniforms.uMouth.value.copy(own.mouth);
+    if (w?.eye) uniforms.uFEye.value.set(...w.eye); if (w?.mouth) uniforms.uMouth.value.set(...w.mouth);
+    if (w?.morphA) uniforms.uMorphA.value.set(...w.morphA); else uniforms.uMorphA.value.set(0, 0, 0, 0);
+    if (w?.morphB) uniforms.uMorphB.value.set(...w.morphB); else uniforms.uMorphB.value.set(0, 0, 0, 0);
+  }
+  const baseGender = FEMALE_IDS.has(data.id) ? -1.0 : 1.0;
+  function setRealm(level, colorHex) {
+    uniforms.uRealm.value = Math.max(0, Math.min(6, Number(level) || 0));
+    if (colorHex) uniforms.uRealmCol.value.set(colorHex);
+  }
+  function setBodyProfile({ age = 1, gender = 'auto' } = {}) {
+    uniforms.uAge.value = Math.max(0, Math.min(3, Number(age) ?? 1));
+    uniforms.uGender.value = gender === 'nam' ? 1.0 : gender === 'nu' ? -1.0 : baseGender;
+  }
+  function setOutfitDye(dyeId) {
+    const d = OUTFIT_DYE_MAP[dyeId] || OUTFIT_DYE_MAP.original;
+    uniforms.uDyeMode.value = d.mode;
+    uniforms.uDyeMain.value.set(d.main);
+    uniforms.uDyeTrim.value.set(d.trim);
+  }
+  return { id: data.id, head, mesh, apply, world, soft, face, wear, setRealm, setBodyProfile, setOutfitDye, uniforms, light(on) { mesh.geometry = on ? geo.lite : best; }, drop() { mesh.removeFromParent(); material.dispose(); mesh.customDepthMaterial.dispose(); Object.values(geo).forEach((g) => g.dispose()); [data.col, data.nor, data.face].forEach((x) => x.dispose()); } };
+}

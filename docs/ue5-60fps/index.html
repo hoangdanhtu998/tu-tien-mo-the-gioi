@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Đài Vọng Nguyệt · Bản thiết kế UE5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e4ecec;background:#10191d;font:16px/1.55 "Segoe UI",sans-serif}
+main{margin:auto;max-width:1230px;padding:34px clamp(15px,4vw,56px) 60px}
+h1,h2,h3{font:normal clamp(30px,4.2vw,56px)/1.25 Georgia,serif;color:#ffdfa7;margin:.25em 0}
+h2{font-size:clamp(26px,3vw,36px)}h3{font-size:23px}p{margin:.3em 0 .9em}a{color:#ffd69c}small,figcaption,label,.tag{color:#a4c7c1;font-size:14px}
+nav,.controls,.line{display:flex;align-items:end;gap:10px 22px;flex-wrap:wrap}
+nav{margin:18px 0 25px}.controls{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
+select,input,button{display:block;font:inherit;color:#eaf3ee;background:#1b3338;border:1px solid #557c7d;padding:10px;border-radius:5px}
+button{cursor:pointer}button:hover{border-color:#e9ca94}label select,label input{margin-top:4px;width:100%;min-width:0;font-size:16px}label{min-width:0}
+#move{font-size:17px;width:100%}.selector{display:grid;gap:10px;grid-template-columns:auto 1fr auto;margin:12px 0 22px}
+article{border-block:1px solid #405456;padding:20px 0 25px}figure{margin:16px 0 0}img{display:block;width:100%;height:auto;border-radius:6px;margin:8px auto 0}
+.cols{display:grid;grid-template-columns:1fr 1.25fr;gap:20px}.block{padding:14px 18px;border-left:3px solid #cdab70;background:#19262b}#paints{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.swatch{display:flex;align-items:center;gap:6px;font:13px Consolas,monospace}.swatch i{border-radius:50%;width:20px;height:20px;border:1px solid #cbd6c566}
+#timing,#budget{display:flex;height:10px;overflow:hidden;background:#304045;border-radius:6px;margin:10px 0}
+#budget{height:18px}section{padding-top:30px}#items{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-top:16px}
+#items label{display:flex;gap:9px;align-items:center;border-bottom:1px solid #31464b;padding:5px 0;font-size:15px;color:inherit}
+#items i{flex-shrink:0;width:9px;height:20px}#items input{width:79px;margin:0 0 0 auto;padding:6px}
+#result{font:24px Georgia,serif;margin:18px 0 8px}#empty{padding:30px 0}code{overflow-wrap:anywhere}
+[hidden]{display:none!important}@media(max-width:740px){.cols,#items,.controls{grid-template-columns:1fr}.controls{gap:7px}#move{font-size:15px}.selector{gap:5px}.selector button{padding-inline:10px}.cols{gap:9px}.block{padding:12px}}
+</style>
+<main>
+<small>NGHỊCH THIÊN TU TIÊN　 /　 HỒ SƠ THIẾT KẾ UE5</small>
+<h1>Đài Vọng Nguyệt</h1>
+<p>179 chiêu · 13 môn · 2 hố đen giữ nguyên. Hình và nhịp gốc lấy từ game Three.js. Tư thế, đường đi, vệt và màu bên phải là phương án cho bản thử UE5.</p>
+<nav><a href="huong-dan.html">Thiết kế kỹ thuật</a><a download href="chieu.csv">Tải bảng CSV</a><a href="#gpu">Tính ngân sách GPU</a><a href="../../proof/round-2/index.html">Xem game hiện tại</a></nav>
+<div class="controls">
+<label>Tìm tên chiêu hoặc mã<input id="find" type="search" placeholder="VD. Lôi Vũ, tho, ULO"></label>
+<label>Môn phái<select id="school"><option value="">Tất cả môn</option></select></label>
+<label>Cách tính đòn đề xuất<select id="rule"><option value="">Tất cả cách tính</option></select></label></div>
+<div class="selector"><button id="prev" aria-label="Chiêu trước">←</button><select id="move" aria-label="Chiêu"></select><button id="next" aria-label="Chiêu tiếp">→</button></div>
+<p id="empty" hidden>Không có chiêu phù hợp. Hãy xóa từ tìm kiếm hoặc chọn lại môn.</p>
+<article>
+<div class="cols"><div>
+<small id="id"></small><h2 id="name"></h2><p id="kind"></p><div id="timing"></div>
+<div id="beats"></div><p id="score"></p>
+</div><div class="block">
+<h3>Phương án thử</h3><div id="paints"></div><div id="proposal"></div>
+</div></div>
+<figure><figcaption>Đối chiếu bản web hiện tại · 8 khung từ trái sang phải, hàng trên đến hàng dưới. Bấm ảnh để phóng to.</figcaption><a id="full"><img id="sheet" alt=""></a></figure>
+</article>
+<section id="gpu"><small>60 FPS　 /　 16,67 MS MỖI KHUNG</small><h2>Ngân sách GPU</h2>
+<p>Nhập chi phí riêng của từng nhóm tính bằng ms. Giá trị ban đầu là mục tiêu đề xuất cho đầu vào 1080p. Dùng thời gian đã loại phần trùng khi các tác vụ GPU chạy song song.</p>
+<div class="line"><button id="reset">Mốc ban đầu</button><button id="stress">Ví dụ quá tải trong mưa</button></div>
+<div id="result" role="status"></div><div id="budget"></div><div id="items"></div>
+<p>Khoảng trống màu xám là dự phòng. Tổng trên 15 ms sẽ ăn vào dự phòng. Kiểm tra thêm thời gian CPU và thời gian xuất khung trên máy đích. Các số trên trang là phép cộng kế hoạch, chưa đo UE5.</p></section></main>
+<script src="du-lieu.js"></script><script src="bang.js"></script>
+</html>

@@ -1,0 +1,51 @@
+// Move lists per sect, group 2. Each sect has at least 10 combos. Names are ours (Vietnamese, original); sequences use the keys J K L U I O.
+// Keys: J punch, K kick, L skill, U launch (air), I dash, O finisher. dmg: our balance guess, 1 (weak) .. 5 (strong).
+// vfx: the move's key in src/fx/sects/.
+
+export const MOVES_GROUP2 = {
+  'ngu-linh-tong': [
+    { seq: 'J',     name: 'Tơ Linh Quất',          dmg: 1, desc: 'Sợi tơ linh lực quất ra, quấn lấy đầu địch.', vfx: 'ngu-linh-tong-j' },
+    { seq: 'K',     name: 'Mộc Ngẫu Nện',          dmg: 2, desc: 'Con rối gỗ nện chân nặng xuống mặt đất.', vfx: 'ngu-linh-tong-k' },
+    { seq: 'L',     name: 'Triệu Linh Ấn',         dmg: 2, desc: 'Mở ấn, một bóng linh thú hiện lên gầm gừ.', vfx: 'ngu-linh-tong-l' },
+    { seq: 'JJ',    name: 'Song Tơ Siết',          dmg: 2, desc: 'Hai sợi tơ liên tiếp siết chặt quanh người địch.', vfx: 'ngu-linh-tong-jj' },
+    { seq: 'JK',    name: 'Dây Đứt Quét Ngang',    dmg: 2, desc: 'Sợi tơ đứt rồi con rối đá quét ngang hông địch.', vfx: 'ngu-linh-tong-jk' },
+    { seq: 'LU',    name: 'Linh Thú Vút Lên',      dmg: 3, desc: 'Linh thú trồi lên, hất địch bay khỏi mặt đất.', vfx: 'ngu-linh-tong-lu' },
+    { seq: 'UK',    name: 'Hạc Ngẫu Đá Xuống',     dmg: 3, desc: 'Con rối hạc lao xuống đá vào địch đang lơ lửng.', vfx: 'ngu-linh-tong-uk' },
+    { seq: 'IJ',    name: 'Lướt Tơ Khâu Kim',      dmg: 2, desc: 'Lao tới như mũi kim, tơ may ngang qua người địch.', vfx: 'ngu-linh-tong-ij' },
+    { seq: 'JJK',   name: 'Ngẫu Ba Nhịp',          dmg: 3, desc: 'Hai đòn tơ rồi cú đá nặng, người điều khiển lùi về sau.', vfx: 'ngu-linh-tong-jjk' },
+    { seq: 'KLO',   name: 'Hồn Ngẫu Dẫn Hướng',    dmg: 4, desc: 'Đá nặng rồi triệu con rối lớn, nó giáng đòn cuối.', vfx: 'ngu-linh-tong-klo' },
+    { seq: 'UJO',   name: 'Ngẫu Rơi Từ Trời',      dmg: 4, desc: 'Hất địch lên, con rối lao xuống đập ngay trên đầu.', vfx: 'ngu-linh-tong-ujo' },
+    { seq: 'LJKO',  name: 'Đàn Thú Vây Săn',       dmg: 5, desc: 'Cả đàn linh thú vây quanh rồi xé mục tiêu từ bốn phía.', vfx: 'ngu-linh-tong-ljko' },
+    { seq: 'JLO',   name: 'Ngẫu Móc Tơ Kéo',       dmg: 4, desc: 'Đấm, gọi linh thú, rồi móc tơ kéo địch về phía trước.', vfx: 'ngu-linh-tong-jlo' },
+  ],
+  'yem-nguyet-tong': [
+    { seq: 'J',     name: 'Nguyệt Ảnh Vỗ',         dmg: 1, desc: 'Một vệt bóng trăng chớp qua, đấm trúng bóng giả.', vfx: 'yem-nguyet-tong-j' },
+    { seq: 'K',     name: 'Đạp Vỡ Gương Sương',    dmg: 2, desc: 'Cú đá làm gương sương vỡ, mảnh sương bay quanh địch.', vfx: 'yem-nguyet-tong-k' },
+    { seq: 'L',     name: 'Vọng Nguyệt Mê',        dmg: 2, desc: 'Ánh trăng tỏa mờ, mắt địch thấy bóng ma.', vfx: 'yem-nguyet-tong-l' },
+    { seq: 'JJ',    name: 'Ảnh Đôi Chồng',         dmg: 2, desc: 'Hai đòn liên tiếp, bóng giả chồng lên bóng thật.', vfx: 'yem-nguyet-tong-jj' },
+    { seq: 'KJ',    name: 'Sương Quấn Chân',       dmg: 2, desc: 'Cú đá kéo theo làn sương dày, níu chân địch.', vfx: 'yem-nguyet-tong-kj' },
+    { seq: 'IJ',    name: 'Lướt Mờ Sương',         dmg: 2, desc: 'Lướt qua màn sương mờ rồi đấm một nhát.', vfx: 'yem-nguyet-tong-ij' },
+    { seq: 'IK',    name: 'Bước Ảnh Đạp',          dmg: 2, desc: 'Bước vào bóng giả rồi đạp mạnh vào địch.', vfx: 'yem-nguyet-tong-ik' },
+    { seq: 'JKL',   name: 'Vòng Mê Xoáy',          dmg: 3, desc: 'Đấm, đá rồi mở vòng mê xoáy ốc quanh địch.', vfx: 'yem-nguyet-tong-jkl' },
+    { seq: 'JLU',   name: 'Nhân Ảnh Bay',          dmg: 3, desc: 'Đấm, mê hoặc rồi bóng ảo kéo địch bay lên không.', vfx: 'yem-nguyet-tong-jlu' },
+    { seq: 'UK',    name: 'Trăng Nâng Bóng Ảo',    dmg: 3, desc: 'Bóng ảo hất địch lên, cú đá giữa không trung.', vfx: 'yem-nguyet-tong-uk' },
+    { seq: 'LJJ',   name: 'Mắt Xoáy Hút Hồn',      dmg: 3, desc: 'Ánh mắt xoáy tròn cuốn địch, hai nhát chạm làm hồn lay động.', vfx: 'yem-nguyet-tong-ljj' },
+    { seq: 'ULO',   name: 'Trăng Tan Rơi Xuống',   dmg: 4, desc: 'Hất địch lên, mặt trăng ảo tan ra đổ xuống nuốt lấy địch.', vfx: 'yem-nguyet-tong-ulo' },
+    { seq: 'JKLO',  name: 'Vạn Ảnh Chiếu Trăng',   dmg: 5, desc: 'Cả màn sương hóa thành trăm bóng giả, địch mất phương hướng rồi bị chém.', vfx: 'yem-nguyet-tong-jklo' },
+  ],
+  'thien-khuyet-bao': [
+    { seq: 'J',     name: 'Thuẫn Đẩy',             dmg: 1, desc: 'Đấm bằng cạnh khiên, đẩy địch lùi nửa bước.', vfx: 'thien-khuyet-bao-j' },
+    { seq: 'K',     name: 'Đạp Nền Đá',            dmg: 2, desc: 'Giẫm mạnh xuống, phiến đá dưới chân rung lên.', vfx: 'thien-khuyet-bao-k' },
+    { seq: 'L',     name: 'Vòm Hộ Thể',            dmg: 2, desc: 'Một vòm ánh sáng mọc lên bao quanh đồng minh.', vfx: 'thien-khuyet-bao-l' },
+    { seq: 'JJ',    name: 'Hai Nhịp Cửa',          dmg: 2, desc: 'Hai đòn gõ liên tiếp như gõ vào cổng thành.', vfx: 'thien-khuyet-bao-jj' },
+    { seq: 'KK',    name: 'Đại Địa Dậm',           dmg: 3, desc: 'Hai cú giẫm nặng, bụi đất bốc lên mù mịt.', vfx: 'thien-khuyet-bao-kk' },
+    { seq: 'IJ',    name: 'Bước Trận Tiến',        dmg: 2, desc: 'Tiến lên theo đội hình trận rồi đấm một nhát.', vfx: 'thien-khuyet-bao-ij' },
+    { seq: 'KL',    name: 'Trụ Đá Trợ Lực',        dmg: 3, desc: 'Đạp đất, trụ đá dâng lên đỡ đồng minh.', vfx: 'thien-khuyet-bao-kl' },
+    { seq: 'LU',    name: 'Thuẫn Dâng Hất Bay',    dmg: 3, desc: 'Tấm chắn đất trồi lên, hất địch bay lên không.', vfx: 'thien-khuyet-bao-lu' },
+    { seq: 'LLK',   name: 'Hai Tầng Khiên',        dmg: 3, desc: 'Hai vòm khiên chồng lên nhau, cú đá đẩy địch lùi.', vfx: 'thien-khuyet-bao-llk' },
+    { seq: 'UJK',   name: 'Cổng Đè Từ Trên',       dmg: 4, desc: 'Hất địch lên, đấm rồi giẫm đất ép xuống như cổng đá đổ.', vfx: 'thien-khuyet-bao-ujk' },
+    { seq: 'LKO',   name: 'Thành Đá Dâng Lên',     dmg: 4, desc: 'Khiên đất trồi lên, đá nặng rồi đòn cuối nện xuống.', vfx: 'thien-khuyet-bao-lko' },
+    { seq: 'JKLO',  name: 'Cổng Trận Khép Lại',    dmg: 5, desc: 'Vòm ánh sáng bao lấy địch rồi khép lại như cửa thành.', vfx: 'thien-khuyet-bao-jklo' },
+    { seq: 'UO',    name: 'Thiên Môn Ép Xuống',    dmg: 3, desc: 'Hất địch lên rồi đòn cuối ép xuống mặt đất.', vfx: 'thien-khuyet-bao-uo' },
+  ],
+};
