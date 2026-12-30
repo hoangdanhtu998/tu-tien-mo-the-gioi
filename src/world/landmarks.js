@@ -9,7 +9,7 @@ import {rng} from './noise.js';
 const {PI,sin,cos,abs}=Math,tau=2*PI;
 const V=(...a)=>new T.Vector3(...a);
 const wood='#502619',red='#943a1c',tile='#303b3c',copper='#b5753d',brass='#dfa65e';
-const stone='#414b4d',sea='#316357',jade='#76ded4',ivory='#e7d8ac',lamp='#ff9c38';
+const stone='#414b4d',sea='#316357',jade='#cfc09a',ivory='#e7d8ac',lamp='#ff9c38';
 const angle=(a,r,y=0)=>V(r*cos(a),y,r*sin(a));
 function craft(low,site){
   const ground=(x,z)=>heightAt(x+site.x,z+site.z)-site.y;
@@ -184,13 +184,13 @@ function craft(low,site){
     const post=i=>angle((i+.5)*PI/4,6.1,3.3+.35*(i%2));
     for(let i=0;i<8;i++){
       const p=post(i);
-      turn(p.clone().add(V(0,-.3,0)),.37,[.316,.392,.358,.31,.38,.21],sea,1,8);
+      turn(p.clone().add(V(0,-.3,0)),.37,[.316,.392,.358,.31,.38,.21],stone,1,8);
       turn(p.clone().add(V(0,.07,0)),.58,[.18,.163,.218,.083,.002],jade,4,6);
       const cord=t=>p.clone().lerp(post(i+1),t).add(V(0,.033-.71*t*(1-t),0));
       pipe(cord,.025,copper,1,11,4);
       for(let k=1;k<=5;k++){
         const centre=cord(k/6),dir=angle((i+1)*PI/4+PI/2,.19),size=.29+.24*sin(k*1.3)**2;
-        surf(2,5,k%2===0?ivory:'#2e635b',3,(u,v)=>centre.clone().addScaledVector(dir,u-.5).add(V(0,-size*v,0)));
+        surf(2,5,k%2===0?ivory:red,3,(u,v)=>centre.clone().addScaledVector(dir,u-.5).add(V(0,-size*v,0)));
       }
     }
     // Fixed bronze armillary with a seven-star inlay. Light travels from
@@ -199,7 +199,7 @@ function craft(low,site){
     for(let j=0;j<3;j++){
       const n=V(j===0?.15:1,j===2?.04:1,1-j).normalize(),x=V(0,0,1).cross(n).normalize(),y=n.clone().cross(x);
       const f=t=>centre.clone().addScaledVector(x,(2.12-j*.21)*cos(tau*t)).addScaledVector(y,(2.12-j*.21)*sin(tau*t));
-      pipe(f,j?.041:.081,j?copper:sea,1,low?32:56);
+      pipe(f,j?.041:.081,j?brass:copper,1,low?32:56);
       for(let i=0;i<24;i++)beam(f(i/24),f(i/24).lerp(centre,i%3?.057:.118),.023,brass,1,4);
     }
     const stars=[[-1.41,.77],[-.96,.37],[-.53,.31],[-.12,-.05],[.82,-.16],[1.06,-.68],[.09,-.67]].map(([x,y])=>centre.clone().add(V(x,y,x*.18)));

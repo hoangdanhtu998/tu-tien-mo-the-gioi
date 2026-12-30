@@ -264,13 +264,13 @@ export function makeRetreats({ scene, pads, onToast }) {
   if (scene && pads) {
     // Authentic weathered antique PBR materials unified with the world's `litMaterial()` lighting & mist!
     const stoneMat    = makeAntiqueMat('#4a4e4c', '#6a6d66', { moss: 0.58, crack: 0.48, bumpAmp: 0.62, spec: 0.06 });
-    const celadonMat  = makeAntiqueMat('#445852', '#647870', { moss: 0.42, crack: 0.35, bumpAmp: 0.48, spec: 0.12 });
-    const bronzeMat   = makeAntiqueMat('#3c2e1c', '#6c542c', { patinaHex: '#26423a', patinaAmt: 0.48, moss: 0.12, crack: 0.30, bumpAmp: 0.45, spec: 0.32 });
-    const goldRelief  = makeAntiqueMat('#6c5224', '#a8843e', { patinaHex: '#344c42', patinaAmt: 0.22, crack: 0.20, bumpAmp: 0.32, spec: 0.42 });
+    const celadonMat  = makeAntiqueMat('#444644', '#60625c', { moss: 0.42, crack: 0.42, bumpAmp: 0.54, spec: 0.10 });
+    const bronzeMat   = makeAntiqueMat('#3c2e1c', '#6c542c', { patinaHex: '#2c261c', patinaAmt: 0.35, moss: 0.12, crack: 0.30, bumpAmp: 0.45, spec: 0.32 });
+    const goldRelief  = makeAntiqueMat('#6c5224', '#a8843e', { patinaHex: '#3c3222', patinaAmt: 0.18, crack: 0.20, bumpAmp: 0.32, spec: 0.42 });
     const basaltMat   = makeAntiqueMat('#22262b', '#383d44', { moss: 0.32, crack: 0.58, bumpAmp: 0.72, spec: 0.10 });
     const ironMat     = makeAntiqueMat('#24272c', '#40454d', { patinaHex: '#382a20', patinaAmt: 0.25, crack: 0.38, bumpAmp: 0.50, spec: 0.28 });
-    const steelMat    = makeAntiqueMat('#7a8488', '#b8c4c6', { crack: 0.12, bumpAmp: 0.22, spec: 0.55, glowHex: '#c4d2c8', glowAmt: 0.12 });
-    const moonJadeMat = makeAntiqueMat('#70989a', '#b0d0ce', { crack: 0.12, bumpAmp: 0.18, spec: 0.35, glowHex: '#84b4bc', glowAmt: 0.34 });
+    const steelMat    = makeAntiqueMat('#7a8488', '#b8c4c6', { crack: 0.12, bumpAmp: 0.22, spec: 0.55, glowHex: '#d4ceb8', glowAmt: 0.08 });
+    const moonJadeMat = makeAntiqueMat('#947e52', '#c8b482', { crack: 0.16, bumpAmp: 0.24, spec: 0.36, glowHex: '#c8a868', glowAmt: 0.16 });
 
     // --------------------------------------------------------------------------
     // 1. TỤ LINH TRẬN (`pads.array`): Subtle Gold-Ink Bagua Star-Chart + 6 Mossy Celadon Pillars + Pale Mist Vortex
@@ -282,7 +282,7 @@ export function makeRetreats({ scene, pads, onToast }) {
 
       const sigil = new THREE.Mesh(
         new THREE.PlaneGeometry(12.8, 12.8),
-        new THREE.MeshBasicMaterial({ map: makeBaguaSigilTex('#d8be7c', '#88b8aa'), transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ map: makeBaguaSigilTex('#d6bc7c', '#b49e6c'), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
       );
       sigil.rotation.x = -Math.PI * 0.5;
       sigil.position.y = 0.20;
@@ -322,8 +322,8 @@ export function makeRetreats({ scene, pads, onToast }) {
         }
         const curve = new THREE.CatmullRomCurve3(pts);
         const tube = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 48, 0.065, 5, false),
-          new THREE.MeshBasicMaterial({ color: s === 0 ? '#e6d29a' : '#96c8be', transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
+          new THREE.TubeGeometry(curve, 48, 0.055, 5, false),
+          new THREE.MeshBasicMaterial({ color: s === 0 ? '#e6d6aa' : '#cfc29a', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })
         );
         vortex.add(tube);
       }
