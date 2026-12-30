@@ -14,6 +14,7 @@ const CSS = `
 .hud .act{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none}
 .hud .say{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);color:#f6ecd4;text-shadow:0 2px 6px rgba(0,0,0,.85);pointer-events:none;text-align:center;font-weight:600}
 .hud .fps{position:fixed;right:12px;top:12px;color:#f1ece0;background:rgba(13,18,27,.8);border:1px solid rgba(226,201,143,.3);border-radius:6px;padding:5px 9px;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
+@media(max-width:640px){.hud .top{max-width:calc(100vw - 128px);gap:4px}.hud button{min-height:28px;padding:0 9px;font-size:11px}}
 .stick{display:none;position:fixed;width:104px;height:104px;border-radius:50%;border:1px solid rgba(226,201,143,.45);background:rgba(13,18,27,.26);pointer-events:none}.stick i{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;background:rgba(244,214,140,.5)}`;
 
 export function makeHud({ travel, act, tier, setTier, fpsOn, mood, talk, workshop, sects: toSects }) {
