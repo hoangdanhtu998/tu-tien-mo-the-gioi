@@ -443,65 +443,42 @@ function makeCreatureEmbers({ count = 160, spanX = 2.6, spanY = 1.4, spanZ = 3.2
 function attachCreatureVfx(group, vfxKind, scale) {
   const updaters = [];
   if (vfxKind === 'phoenix-fire') {
-    const flameMat = makeFlameShaderMat('#fff8c4', '#ff6c12', '#c21206');
-    // 6 Blazing GLSL Fire-Flame Ribbons streaming off both wings & tail!
+    const flameMat = makeFlameShaderMat('#fffce0', '#ff8c1a', '#b80e04');
+    // Tight, soaring vertical fire-crest & wingtip flame-veils (hug the silhouette, zero floating river smudges!)
     const ribbonSpecs = [
-      // Left wing fire trails
-      { x: -1.45 * scale, y: 0.22 * scale, z: -0.35 * scale, w: 0.65 * scale, len: 2.8 * scale, ry:  0.14 },
-      { x: -2.25 * scale, y: 0.36 * scale, z: -0.25 * scale, w: 0.52 * scale, len: 2.5 * scale, ry:  0.22 },
-      // Right wing fire trails
-      { x:  1.45 * scale, y: 0.22 * scale, z: -0.35 * scale, w: 0.65 * scale, len: 2.8 * scale, ry: -0.14 },
-      { x:  2.25 * scale, y: 0.36 * scale, z: -0.25 * scale, w: 0.52 * scale, len: 2.5 * scale, ry: -0.22 },
-      // Center & tail fire plumes
-      { x:  0.00,         y: 0.12 * scale, z: -1.65 * scale, w: 0.95 * scale, len: 3.6 * scale, ry:  0.00 },
-      { x:  0.00,         y: 0.55 * scale, z:  0.35 * scale, w: 0.55 * scale, len: 1.9 * scale, ry:  0.00 },
+      { x: -2.45 * scale, y: 0.42 * scale, z: -0.35 * scale, w: 0.42 * scale, len: 2.2 * scale, ry:  0.18 },
+      { x:  2.45 * scale, y: 0.42 * scale, z: -0.35 * scale, w: 0.42 * scale, len: 2.2 * scale, ry: -0.18 },
+      { x:  0.00,         y: 0.28 * scale, z: -1.85 * scale, w: 0.58 * scale, len: 2.8 * scale, ry:  0.00 },
     ];
     for (const s of ribbonSpecs) {
       const geo = new THREE.PlaneGeometry(s.len, s.w, 16, 4);
-      geo.rotateY(Math.PI * 0.5); // UV.x runs backward along -Z!
+      geo.rotateY(Math.PI * 0.5);
       geo.translate(0, 0, -s.len * 0.5);
       const m1 = new THREE.Mesh(geo, flameMat);
       m1.position.set(s.x, s.y, s.z);
       m1.rotation.y = s.ry;
-      // Crossed vertical + horizontal ribbon for volumetric 3D fire from every camera angle!
-      const m2 = m1.clone();
-      m2.rotation.z = Math.PI * 0.42;
-      group.add(m1, m2);
+      group.add(m1);
     }
     const embers = makeCreatureEmbers({
-      count: 180, spanX: 2.5 * scale, spanY: 1.2 * scale, spanZ: 2.8 * scale,
-      colA: '#fff0a8', colB: '#ff4808', riseSpeed: 1.25, sizeMul: 24.0,
+      count: 220, spanX: 2.6 * scale, spanY: 1.3 * scale, spanZ: 2.8 * scale,
+      colA: '#fff4b8', colB: '#ff4a08', riseSpeed: 1.35, sizeMul: 22.0,
     });
     group.add(embers.pts);
     updaters.push((t) => { flameMat.uniforms.uTime.value = t; embers.mat.uniforms.uTime.value = t; });
   } else if (vfxKind === 'dragon-gold' || vfxKind === 'dragon-jade') {
     const isJade = vfxKind === 'dragon-jade';
-    const auraMat = makeFlameShaderMat(
-      isJade ? '#e4ffff' : '#fff6c2',
-      isJade ? '#44e4f2' : '#f4b838',
-      isJade ? '#0e6678' : '#b85c0c'
-    );
-    // 2 Swirling Spirit-Cloud / Golden-Aura Ribbons flanking the Dragon's spine!
-    for (const sx of [-0.52, 0.52]) {
-      const geo = new THREE.PlaneGeometry(4.8 * scale, 0.55 * scale, 18, 4);
-      geo.rotateY(Math.PI * 0.5);
-      geo.translate(0, 0, -1.8 * scale);
-      const m = new THREE.Mesh(geo, auraMat);
-      m.position.set(sx * scale, 0.25 * scale, 1.2 * scale);
-      group.add(m);
-    }
     const embers = makeCreatureEmbers({
-      count: isJade ? 90 : 160,
-      spanX: 1.4 * scale, spanY: 1.2 * scale, spanZ: 3.4 * scale,
-      colA: isJade ? '#b8ffff' : '#fff2b0',
+      count: isJade ? 95 : 190,
+      spanX: 1.5 * scale, spanY: 1.3 * scale, spanZ: 3.6 * scale,
+      colA: isJade ? '#c8ffff' : '#fff4b8',
       colB: isJade ? '#2cc8dc' : '#f29c24',
-      riseSpeed: 0.9, sizeMul: isJade ? 18.0 : 22.0,
+      riseSpeed: 0.95, sizeMul: isJade ? 17.0 : 21.0,
     });
     group.add(embers.pts);
-    updaters.push((t) => { auraMat.uniforms.uTime.value = t; embers.mat.uniforms.uTime.value = t; });
+    updaters.push((t) => { embers.mat.uniforms.uTime.value = t; });
   } else if (vfxKind === 'fox-rose') {
     const embers = makeCreatureEmbers({
-      count: 70, spanX: 0.9 * scale, spanY: 0.7 * scale, spanZ: 1.1 * scale,
+      count: 75, spanX: 0.9 * scale, spanY: 0.7 * scale, spanZ: 1.1 * scale,
       colA: '#fff4fa', colB: '#ff6e92', riseSpeed: 0.85, sizeMul: 16.0,
     });
     group.add(embers.pts);
@@ -510,14 +487,15 @@ function attachCreatureVfx(group, vfxKind, scale) {
   return updaters;
 }
 
-// --- 4. Blender-Sculpted GLB Mount / Companion Wrapper ---
+// --- 4. Blender-Sculpted GLB Mount / Companion Wrapper (with LIVE Serpentine Dragon Swimming Shader!) ---
 function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flapWings = false, swim = false, applyDragonScales = false, applyPhoenixFeathers = false, vfxKind = null }) {
   const g = new THREE.Group();
   let model = null, wingL = null, wingR = null;
   const vfxUpdaters = vfxKind ? attachCreatureVfx(g, vfxKind, scale) : [];
+  const uSwimTime = { value: 0 };
 
   loadGlb(url).then((sc) => {
-    sc.rotation.y = Math.PI; // Blender +Y forward -> glTF -Z -> Three.js +Z forward!
+    sc.rotation.y = Math.PI;
     sc.scale.setScalar(scale);
     sc.position.y = yOffset;
     const dMaps = applyDragonScales ? getDragonScaleMaps() : null;
@@ -528,23 +506,39 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
         if (dMaps && o.material.name === 'DragonScales') {
           if (!tint) o.material.map = dMaps.map;
           o.material.bumpMap = dMaps.bumpMap;
-          o.material.bumpScale = 0.032;
-          o.material.roughness = 0.28;
-          o.material.metalness = 0.52;
+          o.material.bumpScale = 0.036;
+          o.material.roughness = 0.26;
+          o.material.metalness = 0.54;
           o.material.needsUpdate = true;
         } else if (pMaps && (o.material.name === 'PhxCrimson' || o.material.name === 'PhxFlame')) {
           if (!tint) o.material.map = pMaps.map;
           o.material.bumpMap = pMaps.bumpMap;
-          o.material.bumpScale = 0.036;
-          o.material.roughness = 0.30;
-          o.material.metalness = 0.36;
-          o.material.emissive.set(o.material.name === 'PhxFlame' ? '#ff6814' : '#a82208');
-          o.material.emissiveIntensity = o.material.name === 'PhxFlame' ? 0.65 : 0.38;
+          o.material.bumpScale = 0.038;
+          o.material.roughness = 0.28;
+          o.material.metalness = 0.38;
+          o.material.emissive.set(o.material.name === 'PhxFlame' ? '#ff6410' : '#961a06');
+          o.material.emissiveIntensity = o.material.name === 'PhxFlame' ? 0.72 : 0.42;
           o.material.needsUpdate = true;
         } else if (o.material.name === 'FoxWhite') {
           o.material.bumpMap = getBump();
           o.material.bumpScale = 0.012;
           o.material.needsUpdate = true;
+        }
+        // LIVE GPU Serpentine Swimming Wave along Dragon's spine (keeps rider saddle steady while head & tail swim gracefully!)
+        if (applyDragonScales) {
+          o.material.onBeforeCompile = (sh) => {
+            sh.uniforms.uSwimT = uSwimTime;
+            sh.vertexShader = sh.vertexShader
+              .replace('#include <common>', '#include <common>\nuniform float uSwimT;')
+              .replace('#include <begin_vertex>', `
+                #include <begin_vertex>
+                float dSaddle = abs(transformed.z + 0.55);
+                float flex = smoothstep(0.35, 2.2, dSaddle);
+                transformed.x += sin(transformed.z * 0.95 + uSwimT * 2.4) * 0.26 * flex;
+                transformed.y += cos(transformed.z * 0.85 + uSwimT * 2.0) * 0.14 * flex;
+              `);
+          };
+          o.material.customProgramCacheKey = () => `dragon-swim-${o.material.name}-${tint ? 't' : 'g'}`;
         }
         if (tint) {
           if (o.material.name === 'DragonScales' && tint.scale) {
@@ -569,18 +563,18 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
   return {
     root: g,
     update(t) {
+      uSwimTime.value = t;
       for (const fn of vfxUpdaters) fn(t);
       if (!model) return;
       if (swim) {
-        model.position.y = yOffset + Math.sin(t * 2.4) * 0.09;
-        model.rotation.z = Math.sin(t * 1.9) * 0.06;
-        model.rotation.x = Math.cos(t * 2.1) * 0.035;
+        model.position.y = yOffset + Math.sin(t * 2.2) * 0.10;
+        model.rotation.z = Math.sin(t * 1.7) * 0.04;
       }
       if (flapWings && wingL && wingR) {
-        const fl = Math.sin(t * 4.6) * 0.38;
+        const fl = Math.sin(t * 4.2) * 0.36;
         wingL.rotation.z = fl;
         wingR.rotation.z = -fl;
-        model.position.y = yOffset + Math.sin(t * 4.6 - 0.8) * 0.11;
+        model.position.y = yOffset + Math.sin(t * 4.2 - 0.8) * 0.14;
       }
     },
   };
