@@ -20,11 +20,6 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
 
-    // Friendly `/admin` shortcut -> `/admin.html`
-    if (url.pathname === '/admin' || url.pathname === '/admin/') {
-      return Response.redirect(new URL('/admin.html', url.origin).toString(), 302);
-    }
-
     if (url.pathname === '/api/config') {
       if (req.method === 'POST') {
         memConfig = await req.json();
