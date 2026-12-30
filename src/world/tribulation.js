@@ -197,7 +197,7 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
 
   // 6. Cinematic Tribulation Boss HUD Overlay (clean, centered, zero clutter when inactive)
   const hud = document.createElement('div');
-  hud.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:26;display:none;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(460px,92vw)';
+  hud.style.cssText = 'position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:26;display:none;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(460px,92vw)';
   hud.innerHTML = `
     <div style="width:100%;background:rgba(10,12,18,.86);border:1px solid rgba(232,196,116,.55);border-radius:10px;padding:10px 16px;backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,.65);text-align:center;color:#f5ebd4;font-family:system-ui,sans-serif">
       <div id="tr-title" style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#ffe08a">⚡ THIÊN KIẾP GIÁNG LÂM ⚡</div>
@@ -229,30 +229,36 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
     phaseT: 0,
     chargeDur: 1.85,
     parryArmedUntil: -1,
+    parryCdUntil: -1,
     parriedThisWave: false,
     comboMitigation: 0,
     parryCount: 0,
     hpShieldMult: 1.0,
     boltSeed: 1,
+    flashTimer: null,
   };
 
   function screenFlash(col = '#fff4d8', peak = 0.45) {
+    clearTimeout(st.flashTimer);
     flashEl.style.background = col;
     flashEl.style.opacity = String(peak);
-    setTimeout(() => { flashEl.style.opacity = '0'; }, 90);
+    st.flashTimer = setTimeout(() => { flashEl.style.opacity = '0'; }, 95);
   }
 
   function triggerParry(now) {
     if (!st.active || st.phase !== 'charge') return false;
-    st.parryArmedUntil = now + 0.48; // generous 0.48s Sekiro parry window!
+    if (now < st.parryCdUntil) return false;
+    st.parryCdUntil = now + 0.62;
+    st.parryArmedUntil = now + 0.48; // 0.48s Sekiro parry window
     shieldGrp.visible = true;
     shieldGrp.scale.setScalar(1.0);
-    // If pressed right in the golden final 0.55s of charge, instant feedback!
     const remain = st.chargeDur - st.phaseT;
     if (remain <= 0.55) {
       st.parriedThisWave = true;
       playParryClang();
       onToast?.('🛡️ THẾ BÁT QUÁI ĐÃ KHÓA — CHUẨN BỊ PHẢN LÔI!');
+    } else {
+      onToast?.('🛡️ Đỡ hơi sớm! Chờ vòng sáng thu nhỏ gần tâm rồi nhấn [G]!');
     }
     return true;
   }

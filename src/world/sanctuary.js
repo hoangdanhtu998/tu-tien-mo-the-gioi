@@ -7,11 +7,17 @@ import { litMaterial } from './air.js';
 
 const gltfLoader = new GLTFLoader();
 const plantGlbCache = {};
+const plantGlbPending = {};
 function loadPlantGlb(url, holder) {
   if (plantGlbCache[url]) {
     holder.add(plantGlbCache[url].clone(true));
     return;
   }
+  if (plantGlbPending[url]) {
+    plantGlbPending[url].push(holder);
+    return;
+  }
+  plantGlbPending[url] = [holder];
   gltfLoader.load(url, (gltf) => {
     const m = gltf.scene;
     m.traverse((o) => {
@@ -21,7 +27,8 @@ function loadPlantGlb(url, holder) {
       }
     });
     plantGlbCache[url] = m;
-    holder.add(m.clone(true));
+    for (const h of plantGlbPending[url]) h.add(m.clone(true));
+    delete plantGlbPending[url];
   });
 }
 

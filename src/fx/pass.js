@@ -202,13 +202,15 @@ export function makeSpellPass(renderer, { mobile, reduced, bloom, low=false }) {
       shared.uNF.value.set(camera.near,camera.far);
       if (hasFx) protectTargets(camera);
       // Project real sun direction for volumetric crepuscular god-rays!
-      if (cinemaOn) {
+      if (cinemaOn && U.uDisc.value.lengthSq() > 0.1) {
         point.copy(camera.position).addScaledVector(U.uDisc.value, 500).project(camera);
         const inFront = point.z > -1 && point.z < 1;
         const elev = Math.max(0, U.uDisc.value.y);
         u.uSunUV.value.set(0.5 + 0.5 * point.x, 0.5 + 0.5 * point.y);
         u.uSunVis.value = inFront ? Math.min(1, elev * 3.5) * (1 - U.uNight.value * 0.85) * (1 - U.uRain.value * 0.85) : 0;
         u.uSunTint.value.copy(U.uGlow.value).lerp(U.uSunCol.value, 0.55);
+      } else {
+        u.uSunVis.value = 0;
       }
       const alpha = renderer.getClearAlpha();
       renderer.getClearColor(previous);
