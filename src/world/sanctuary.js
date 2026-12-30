@@ -210,17 +210,18 @@ function buildUniquePlantMesh(plantId, mats) {
   return g;
 }
 
-// Build 6 realistic world-lit Spirit Creatures roaming/flying around Linh Viên
+// Build 6 delicate, properly-scaled world-lit Spirit Creatures (no giant floating cyan wing blobs!)
 function buildCreatureMesh(c, mats) {
   const g = new THREE.Group();
-  const mat = makeWorldLitMat(c.color, '#d8d4c4', { crack: 0.15, bumpAmp: 0.28, glowHex: c.color, glowAmt: 0.08, side: THREE.DoubleSide });
+  const mat = makeWorldLitMat(c.color, '#d8d4c4', { crack: 0.15, bumpAmp: 0.28, side: THREE.DoubleSide });
   if (c.id === 'linh-diep' || c.id === 'thanh-loan') {
-    const s = c.id === 'thanh-loan' ? 1.35 : 0.65;
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.06 * s, 0.28 * s, 6, 8), mat);
+    const s = c.id === 'thanh-loan' ? 0.58 : 0.34;
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.045 * s, 0.22 * s, 6, 8), mat);
     body.rotation.x = Math.PI * 0.5; g.add(body);
-    const wGeo = new THREE.SphereGeometry(0.28 * s, 10, 6);
-    const wl = new THREE.Mesh(wGeo, mat); wl.scale.set(1.2, 0.08, 0.72); wl.position.x = -0.28 * s; wl.name = 'wingL';
-    const wr = new THREE.Mesh(wGeo, mat); wr.scale.set(1.2, 0.08, 0.72); wr.position.x = 0.28 * s; wr.name = 'wingR';
+    const wGeo = new THREE.ConeGeometry(0.24 * s, 0.52 * s, 4);
+    wGeo.rotateZ(Math.PI * 0.5);
+    const wl = new THREE.Mesh(wGeo, mat); wl.scale.set(1.0, 0.08, 0.55); wl.position.x = -0.24 * s; wl.name = 'wingL';
+    const wr = new THREE.Mesh(wGeo, mat); wr.scale.set(-1.0, 0.08, 0.55); wr.position.x = 0.24 * s; wr.name = 'wingR';
     g.add(wl, wr);
   } else if (c.id === 'ngoc-tho') {
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat);
@@ -331,13 +332,12 @@ export function makeSanctuary({ scene, pads, onToast }) {
       const pg = new THREE.Group();
       pg.position.set(p.x + ox, p.y, p.z + oz);
 
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.06, 0.32, 8), mats.stone);
-      plinth.position.y = 0.16;
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.045, 6, 8), mats.bronzeTrim);
-      trim.rotation.x = Math.PI * 0.5; trim.position.y = 0.33;
-      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.86, 0.08, 8), mats.soil);
-      soil.position.y = 0.32;
-      pg.add(plinth, trim, soil);
+      // Weathered carved square stone-and-timber raised planter matching Vườn Linh Dược village craft!
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.34, 1.56), mats.stone);
+      plinth.position.y = 0.17;
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 1.36), mats.soil);
+      soil.position.y = 0.33;
+      pg.add(plinth, soil);
 
       const plantHolder = new THREE.Group();
       plantHolder.position.y = 0.36;

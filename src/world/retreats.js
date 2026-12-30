@@ -333,27 +333,36 @@ export function makeRetreats({ scene, pads, onToast }) {
     }
 
     // --------------------------------------------------------------------------
-    // 2. ẨN LINH TRẬN (`pads.herbs`): 8 Antique Patina-Bronze Bagua Ritual Mirrors (refined, realistic!)
+    // 2. ẨN LINH TRẬN (`pads.herbs`): 4 Grounded Carved Stone Temple Lantern Shrines (`Trận Nhãn Thạch Đăng`)!
+    //    Replaces awkward floating hollow octagons with authentic grounded garden architecture + warm lantern glow!
     // --------------------------------------------------------------------------
     if (pads.herbs) {
       const p = pads.herbs;
       const g = new THREE.Group();
       g.position.set(p.x - 1.2, p.y, p.z);
 
+      const lanternGlowMat = new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0.78 });
       const mirrorRing = new THREE.Group();
-      const glassMat = new THREE.MeshBasicMaterial({ color: '#c4dcd8', transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide });
       const mirrors = [];
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const m = new THREE.Group();
-        const frame = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 8), bronzeMat);
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 8), goldRelief);
-        const face = new THREE.Mesh(new THREE.CircleGeometry(0.39, 8), glassMat);
-        m.add(frame, rim, face);
-        m.position.set(Math.cos(a) * 7.8, 3.2 + (k % 2) * 1.1, Math.sin(a) * 7.8);
-        m.lookAt(0, 3.4, 0);
-        mirrorRing.add(m);
-        mirrors.push(m);
+      const corners = [[-6.0, -4.6], [4.6, -4.6], [4.6, 4.6], [-6.0, 4.6]];
+      for (const [cx, cz] of corners) {
+        const lan = new THREE.Group();
+        lan.position.set(cx, 0, cz);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.54, 0.34, 6), stoneMat);
+        base.position.y = 0.17;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.45, 6), stoneMat);
+        post.position.y = 1.06;
+        const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.28, 0.18, 6), stoneMat);
+        tray.position.y = 1.85;
+        const fire = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.42, 6), lanternGlowMat);
+        fire.position.y = 2.15;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.44, 6), stoneMat);
+        cap.position.y = 2.58;
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), bronzeMat);
+        finial.position.y = 2.86;
+        lan.add(base, post, tray, fire, cap, finial);
+        mirrorRing.add(lan);
+        mirrors.push(fire);
       }
       g.add(mirrorRing);
       fxGrp.add(g);
@@ -565,9 +574,8 @@ export function makeRetreats({ scene, pads, onToast }) {
       const lv = lvOf('an-linh-tran');
       refs.anLinh.g.visible = lv > 0;
       if (lv > 0) {
-        refs.anLinh.mirrorRing.rotation.y = -t * 0.18;
-        refs.anLinh.mirrors.forEach((m, i) => {
-          m.position.y = 3.2 + (i % 2) * 1.1 + Math.sin(t * 1.5 + i) * 0.22;
+        refs.anLinh.mirrors.forEach((fire, i) => {
+          fire.material.opacity = 0.65 + Math.sin(t * 3.2 + i * 1.7) * 0.14;
         });
       }
     }

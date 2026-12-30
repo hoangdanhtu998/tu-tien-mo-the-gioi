@@ -743,8 +743,8 @@ export function makeTrungKyTier(worldBones, initialSect = 'hoang-phong-coc', per
     apexGroup.visible = realmLevel >= 6;
   }
 
-  // Glittering 4-Point Orbital Spirit-Sparkle Shimmer Cloud around the cultivator (scales with Realm 1..6!)
-  const AURA_SP_N = 72;
+  // Subtle, refined golden qi-dust motes around the cultivator (restrained size & opacity — never blocks scenery!)
+  const AURA_SP_N = 24;
   const aspPos = new Float32Array(AURA_SP_N * 3);
   const aspSeed = new Float32Array(AURA_SP_N * 3);
   for (let i = 0; i < AURA_SP_N; i++) {
@@ -765,16 +765,16 @@ export function makeTrungKyTier(worldBones, initialSect = 'hoang-phong-coc', per
       varying float vHot;
       void main() {
         float dir = aSeed.y > 0.5 ? 1.0 : -1.0;
-        float ang = aSeed.x * 6.2831853 + uTime * (0.35 + aSeed.z * 0.45) * dir;
-        float rad = 0.42 + aSeed.y * (0.48 + uLevel * 0.08);
-        float y = mod(aSeed.z * 1.9 + uTime * (0.18 + aSeed.x * 0.22), 1.95) - 0.85;
+        float ang = aSeed.x * 6.2831853 + uTime * (0.28 + aSeed.z * 0.35) * dir;
+        float rad = 0.44 + aSeed.y * (0.42 + uLevel * 0.05);
+        float y = mod(aSeed.z * 1.7 + uTime * (0.14 + aSeed.x * 0.16), 1.75) - 0.78;
         vec3 p = vec3(cos(ang) * rad, y, sin(ang) * rad * 0.82 - 0.06);
-        vTw = 0.22 + 0.78 * pow(0.5 + 0.5 * sin(uTime * (3.2 + aSeed.y * 5.0) + aSeed.x * 37.0), 2.2);
+        vTw = 0.18 + 0.82 * pow(0.5 + 0.5 * sin(uTime * (2.2 + aSeed.y * 3.5) + aSeed.x * 37.0), 2.4);
         vHot = aSeed.z;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float sz = (12.0 + aSeed.y * 16.0 + uLevel * 2.2) * (0.65 + 0.5 * vTw);
-        gl_PointSize = clamp(sz * (4.0 / max(1.0, -mv.z)), 4.0, 42.0);
+        float sz = (5.0 + aSeed.y * 5.5 + uLevel * 0.9) * (0.7 + 0.35 * vTw);
+        gl_PointSize = clamp(sz * (3.2 / max(1.2, -mv.z)), 2.5, 13.0);
       }`,
     fragmentShader: `
       uniform vec3 uCol;
@@ -785,13 +785,11 @@ export function makeTrungKyTier(worldBones, initialSect = 'hoang-phong-coc', per
         vec2 q = gl_PointCoord - 0.5;
         float r = length(q) * 2.0;
         if (r > 1.0) discard;
-        float core = exp(-r * r * 16.0);
-        float star = exp(-abs(q.x) * 24.0) * exp(-abs(q.y) * 4.8) + exp(-abs(q.y) * 24.0) * exp(-abs(q.x) * 4.8);
-        float glow = pow(max(0.0, 1.0 - r), 2.4) * 0.42;
-        float a = (core * 1.2 + star * 1.05 + glow) * vTw * clamp(0.45 + uLevel * 0.12, 0.0, 1.0);
-        vec3 tint = mix(uCol, vec3(1.0, 0.90, 0.62), vHot * 0.55);
-        vec3 col = mix(tint, vec3(1.0, 0.99, 0.95), clamp(core * 0.85 + star * 0.45, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+        float core = exp(-r * r * 12.0);
+        float glow = pow(max(0.0, 1.0 - r), 2.6) * 0.32;
+        float a = (core * 0.62 + glow) * vTw * clamp(0.28 + uLevel * 0.08, 0.0, 0.58);
+        vec3 tint = mix(uCol, vec3(0.96, 0.86, 0.62), 0.55 + vHot * 0.35);
+        gl_FragColor = vec4(tint, clamp(a, 0.0, 0.58));
       }`,
   });
   const auraSparkles = new T.Points(aspGeo, aspMat);

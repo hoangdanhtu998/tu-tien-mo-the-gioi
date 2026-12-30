@@ -112,33 +112,18 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
   cg.putImageData(ci, 0, 0);
   const crysBump = new THREE.CanvasTexture(cBump); crysBump.wrapS = crysBump.wrapT = THREE.RepeatWrapping;
 
-  const stoneMat = new THREE.MeshStandardMaterial({ color: '#78e8d2', metalness: 0.42, roughness: 0.24, bumpMap: crysBump, bumpScale: 0.018, emissive: '#229a80', emissiveIntensity: 0.72 });
-  const herbMat  = new THREE.MeshStandardMaterial({ color: '#f2ca68', metalness: 0.38, roughness: 0.26, bumpMap: crysBump, bumpScale: 0.018, emissive: '#b87e1c', emissiveIntensity: 0.76 });
-  const ringMat  = new THREE.MeshBasicMaterial({ color: '#ffe8a2', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const makeBeamMat = (hex) => new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new THREE.Color(hex) } },
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      uniform vec3 uCol;
-      varying vec2 vUv;
-      void main() {
-        float fadeY = smoothstep(0.0, 0.18, vUv.y) * pow(1.0 - vUv.y, 2.2);
-        float a = fadeY * 0.34;
-        if (a < 0.005) discard;
-        gl_FragColor = vec4(uCol, a);
-      }`,
-  });
-  const beamHerbMat  = makeBeamMat('#ffdc7a');
-  const beamStoneMat = makeBeamMat('#72f2dc');
+  // Natural rough-cut Nephrite Jade Ore & Warm Amber Spirit Herbs (ZERO cheap neon 3.2m laser cones!)
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#4d7364', metalness: 0.24, roughness: 0.44, bumpMap: crysBump, bumpScale: 0.026, emissive: '#142c24', emissiveIntensity: 0.32 });
+  const herbMat  = new THREE.MeshStandardMaterial({ color: '#a8843c', metalness: 0.18, roughness: 0.48, bumpMap: crysBump, bumpScale: 0.026, emissive: '#3a260a', emissiveIntensity: 0.30 });
+  const ringMat  = new THREE.MeshBasicMaterial({ color: '#e6d4a4', transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
   const SPOTS = [
-    ['square', -3.5, 5.5, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
-    ['square', 6.8, 1.5, 'Linh Thạch Thanh Ngọc', 50, 'stone'],
+    ['square', -5.5, 6.2, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
+    ['square', 7.2, 2.2, 'Linh Thạch Thanh Ngọc', 50, 'stone'],
     ['square', -7.2, -4.2, 'Tiên Thảo Sơ Cấp', 40, 'herb'],
-    ['herbs', -2.5, 4.2, 'Bách Niên Linh Chi', 55, 'herb'],
-    ['herbs', 4.5, -1.2, 'Cửu Diệp Tiên Thảo', 60, 'herb'],
-    ['herbs', -5.5, -3.5, 'Bách Niên Linh Chi', 55, 'herb'],
+    ['herbs', -2.5, 4.8, 'Bách Niên Linh Chi', 55, 'herb'],
+    ['herbs', 4.8, -1.2, 'Cửu Diệp Tiên Thảo', 60, 'herb'],
+    ['herbs', -6.2, -3.8, 'Bách Niên Linh Chi', 55, 'herb'],
     ['array', 5.2, 5.2, 'Tụ Linh Tinh Thạch', 70, 'stone'],
     ['array', -5.2, -5.2, 'Tụ Linh Tinh Thạch', 70, 'stone'],
     ['landing', -8.0, 2.8, 'Thủy Linh Thảo', 50, 'herb'],
@@ -147,8 +132,8 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
     ['pavilion', 3.4, 2.6, 'Vọng Sơn Đạo Tinh', 70, 'stone'],
     ['gate', -5.5, 4.0, 'Sơn Môn Kiếm Tinh', 80, 'stone'],
     ['gate', 5.5, 4.0, 'Sơn Môn Tiên Thảo', 65, 'herb'],
-    ['cave', 3.8, 3.2, 'Thái Cổ Đạo Ngọc', 90, 'stone'],
-    ['cave', -3.2, 4.2, 'Thái Cổ Linh Chi', 75, 'herb'],
+    ['cave', 6.8, -1.6, 'Thái Cổ Đạo Ngọc', 90, 'stone'],
+    ['cave', -4.8, 5.2, 'Thái Cổ Linh Chi', 75, 'herb'],
   ];
 
   const orbs = [];
@@ -157,14 +142,12 @@ export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, togg
     const pad = pads[padId];
     if (!pad) continue;
     const g = new THREE.Group();
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), kind === 'herb' ? herbMat : stoneMat);
-    crystal.scale.set(0.82, 1.38, 0.82);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 6, 20), ringMat);
+    const crystal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.20, 0), kind === 'herb' ? herbMat : stoneMat);
+    crystal.scale.set(0.92, 1.32, 0.86);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.015, 6, 20), ringMat);
     halo.rotation.x = Math.PI / 2;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.26, 3.2, 8, 1, true), kind === 'herb' ? beamHerbMat : beamStoneMat);
-    beam.position.y = 1.1;
-    g.add(crystal, halo, beam);
-    const wx = pad.x + ox, wy = pad.y + 1.0, wz = pad.z + oz;
+    g.add(crystal, halo);
+    const wx = pad.x + ox, wy = pad.y + 0.52, wz = pad.z + oz;
     g.position.set(wx, wy, wz);
     orbGroup.add(g);
     orbs.push({ g, crystal, halo, x: wx, y: wy, z: wz, label, xp, kind, collectedAt: -999, phase: i * 1.13 });
