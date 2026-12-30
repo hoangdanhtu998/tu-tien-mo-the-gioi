@@ -10,7 +10,7 @@ function monster(index,t){
   const data=roster[index], [x,z]=data.spawn;
   return {...data,index,x,z,y:0,max:data.hp,kick:0,tilt:0,tiltRate:0,lean:0,leanRate:0,vx:0,vz:0,vy:0,face:Math.atan2(-x,start.z-z),
     stun:0,ice:0,root:0,blind:0,slow:0,shock:0,mark:'',dot:null,pull:null,
-    birth:t,soak:0,polish:0,immune:0,ready:t+A.ready[index],last:-10,swing:-10,walk:0,still:0,speed:0,wind:null};
+    birth:t,drop:0,dead:undefined,landed:undefined,soak:0,polish:0,immune:0,ready:t+A.ready[index],last:-10,swing:-10,walk:0,still:0,speed:0,wind:null};
 }
 function confine(p,r){
   const d=Math.hypot(p.x,p.z),bound=RING-r;
@@ -32,7 +32,7 @@ export function makeBattle(player, emit=()=>{}){
     Object.assign(player,{soak:0,polish:0});
     Object.assign(state,{duel,result:'',kills:0,total:0,combo:0,last:-10,ready:t,t});
     mobs.length=casts.length=0;
-    // Old monsters removed — clean Martial Training & Realm Exploration Arena until new bosses are sculpted.
+    roster.forEach((_,i)=>mobs.push(monster(i,t)));
     emit('reset',{t});
   }
   function damage(m,value,label,t,tint='hit',cast=null){
@@ -143,7 +143,7 @@ export function makeBattle(player, emit=()=>{}){
   }
   function move(m,t,damping){
     if(!alive(m)){
-      if(!state.duel&&t-m.dead>=A.respawn)Object.assign(m,monster(m.index,t));
+      if(!state.duel&&t-m.dead>=A.respawn)Object.assign(m,monster(m.index,t),{name:m.name,r:m.r,height:m.height,mass:m.mass,hp:m.max,max:m.max});
       return;
     }
     if(m.dot&&t>=m.dot.next){

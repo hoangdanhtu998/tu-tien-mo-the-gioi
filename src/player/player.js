@@ -1,4 +1,5 @@
 // Ties the character together: state, pose, body, camera. Everything is drawn from the time t it is given.
+import {Euler} from 'three';
 import { GAIT, SOFT } from '../timing.js';
 import { PLACES } from '../world/place-list.js';
 import { spotAt, seatAt } from '../world/place-build.js';
@@ -7,7 +8,7 @@ import {makeFan} from './fan.js';
 import { makeFlyingSword } from './flying-sword.js';
 import { sectOfPerson } from '../combat/fight.js';
 import { makePerson } from './person.js';
-import { newPose, stride, seated, blend, strideOf } from './gait.js';
+import { ride, flightBank, newPose, stride, seated, blend, strideOf } from './gait.js';
 import { makeRoutes } from './route.js';
 import { makeMover } from './mover.js';
 import { makeCastPose } from './cast-pose.js';
@@ -34,6 +35,7 @@ export function makePlayer(world, start, data) {
   U.uWho.value.w = 1; follow.state.yaw = start.face;
 
   let folded = 0, mountLift = 0;
+  const deck=new Euler();
   const casting = makeCastPose();
   const river=data.id==='thuy-vu'?makeRiverPose():null;
   const evading=makeEvadePose();
@@ -42,7 +44,10 @@ export function makePlayer(world, start, data) {
     let y = o.y + (o.seat ? 0 : mountLift), x = o.x, z = o.z, face = o.face, k = 0;
     const g = (ahead, side) => clamp(walk.feetAt(x + Math.sin(face) * ahead + Math.cos(face) * side, z + Math.cos(face) * ahead - Math.sin(face) * side) - y, -0.55, 0.55);
     const evade=o.seat?null:evading.sample(time,face)??sampleLunge(lunge,time,face);
-    stride(A, o, g, casting.prepare(time, o.v, !!o.seat)+(evade?.crouch??0),evade);
+    const mounted=mountLift>0&&!o.seat;
+    const crouch=casting.prepare(time,o.v,!!o.seat)+(evade?.crouch??0);
+    if(mounted)ride(A,o,crouch);
+    else stride(A,o,g,crouch,evade);
     evading.apply(A,evade);
     casting.apply(A, o.v);
     river?.apply(A,time,o.v);
@@ -50,9 +55,11 @@ export function makePlayer(world, start, data) {
     if (o.seat && o.sit > 0) {
       k = smooth(0, 1, o.sit); seated(Z, o.seat.kind, o.t); pose = blend(P, Z, A, k); const d = o.seat.face - face; x = mix(x, o.seat.x, k); y = mix(y, o.seat.y, k); z = mix(z, o.seat.z, k); face += Math.atan2(Math.sin(d), Math.cos(d)) * k;
     }
-    pose.root.makeRotationY(face).setPosition(x, y, z); body.apply(pose); outfit.step(time,o.v,casting.wind); fan?.step(time,o.v,casting.wind); flySword.update({ x, y, z, face, v: o.v, turnRate: o.turnRate, t: time }); folded = pose.fold;
+    if(mounted)pose.root.makeRotationFromEuler(deck.set(-o.flyPitch,face,flightBank(o.turnRate),'YXZ'));
+    else pose.root.makeRotationY(face);
+    pose.root.setPosition(x, y, z); body.apply(pose); outfit.step(time,o.v,casting.wind); fan?.step(time,o.v,casting.wind); flySword.update({ x, y, z, face, v: o.v, turnRate: o.turnRate, t: time }); folded = pose.fold;
     const low = o.seat ? k : 0; U.uWho.value.set(x, y - (o.seat?.kind === 'sit' ? 0.45 * low : 0), z, 1); U.uWhoTop.value = world.quality.shadow ? 0 : mix(1.62, o.seat?.kind === 'sit' ? 1.25 : 0.85, low);
-    return { mesh: body.mesh, light: body.light, x, y, z, face, v: o.v, height: mix(1.42, 0.72, low) };
+    return { mesh: body.mesh, light: body.light, x, y, z, face, groundY:o.y, pitch:o.flyPitch, turn:o.turnRate, v: o.v, height: mix(1.42, 0.72, low) };
   }
   let chosen = null; const mood = () => chosen ?? (mover.state.seat?.kind === 'meditate' && mover.state.sit > 0.6 ? 'focus' : 'calm');
   /** Advance to time t. want() gives the pushed direction in the world, or null. */

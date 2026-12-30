@@ -248,7 +248,9 @@ function frostWyrm(k,low){
   }
 }
 
+import { sentinel } from './sentinel.js';
 export function sculpt(id,low){
+  if(id>=15 && id<=17)return sentinel(id,low);
   if(id>=5&&id<=14)return sculptBoss10(id,low);
   if(id===4){const k=relicKit(low);frostWyrm(k,low);return k.build();}
   if(id===3)return stoneWarden(low);

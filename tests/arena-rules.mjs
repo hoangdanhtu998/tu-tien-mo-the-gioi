@@ -28,7 +28,8 @@ for(const [id,r] of Object.entries(RULES)){
   reset();p.z=-9.7;run(id,Math.PI);advance(3);
   assert.equal(s.total,0,'Miss caused damage '+id);
 }
-assert.equal(rows.length,172);
+import { MOVES } from '../src/combat/moves.js';
+assert.equal(rows.length,Object.values(MOVES).flat().length);
 reset();run('tho');advance(.8);assert(s.mobs[0].y>1.65);advance(2);assert.equal(s.mobs[0].y,0);
 assert(events.some(([k])=>k==='land'));
 reset();run('thanh-hu-mon-lk');advance(.88);assert(s.mobs[0].ice>2);advance(3);assert(s.mobs[0].ice<s.t);
@@ -46,5 +47,5 @@ reset(true);assert.equal(p.hp,p.max);assert(!s.total&&!s.result&&!s.kills);
 assert.equal(acquire(p,0,s.mobs,1).index,1);
 mkdirSync('proof/arena',{recursive:true});
 writeFileSync('proof/arena/rules.json',JSON.stringify(rows,null,2));
-console.log('PASS 172 casts and misses, delayed impact, status, respawn, evade, victory, defeat and reset');
+console.log('PASS '+rows.length+' casts and misses, delayed impact, status, respawn, evade, victory, defeat and reset');
 

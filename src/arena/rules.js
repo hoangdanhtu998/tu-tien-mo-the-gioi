@@ -40,9 +40,9 @@ for(const [id,moves] of Object.entries(MOVES)){
 }
 export const RING=10.85;
 export const roster=[
-  {name:'Nham vệ',hp:320,r:.66,mass:1.22,height:2.27,spawn:[0,-.98],range:2.55,danger:1.88,attack:23},
-  {name:'Hỏa lang',hp:210,r:.47,mass:.88,height:1.48,spawn:[-2.73,1.08],range:2,danger:1.43,attack:14},
-  {name:'Linh dực',hp:185,r:.48,mass:.75,height:2.1,spawn:[2.65,1.32],range:8.6,danger:1.55,attack:17},
+  {name:'Thiên Luân Vệ',hp:320,r:.76,mass:1.22,height:2.28,spawn:[0,-.98],range:2.55,danger:1.88,attack:23},
+  {name:'Xích Đao',hp:210,r:.51,mass:.88,height:1.76,spawn:[-2.73,1.08],range:2,danger:1.43,attack:14},
+  {name:'Tử Dực',hp:185,r:.53,mass:.75,height:1.76,spawn:[2.65,1.32],range:8.6,danger:1.55,attack:17},
 ];
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const alive=m=>m.hp>0;

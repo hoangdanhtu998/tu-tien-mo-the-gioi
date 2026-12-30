@@ -143,3 +143,4 @@ export const RIVER = {
   width:2.05, tail:1.72, sprayLife:.72, sprayRise:3.30,
   sprayCount:184, sprayLow:72, poseLag:.07
 };
+export const SPIRIT = {tail:1.85, plume:3.25, wave:2.4, flap:4.2, hover:2.15, prepare:.35, warn:1.15, rest:2.6, respawn:40, recovery:6};

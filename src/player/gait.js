@@ -108,6 +108,38 @@ export function stride(pose, { phase, v, t, turnRate = 0, mount = false, holding
   return pose;
 }
 
+// A planted martial stance in deck space. The rider counters a bank with the
+// spine, while both ankles stay in the same positions throughout the turn.
+export const flightBank = turn => clamp(-turn*.14,-.35,.35);
+export function ride(pose,{v,t,flyPitch,turnRate},crouch=0){
+  const speed=clamp(v/9), roll=flightBank(turnRate);
+  const breath=Math.sin(t*TAU/GAIT.breath);
+  const hip=.864-.047*speed-.025*Math.abs(roll)-clamp(crouch,0,.14)+.004*breath;
+  pose.lift=hip-HIP;pose.shift=0;pose.fold=0;
+  const T=pose.turn;
+  T[B.hips].identity();
+  for(const side of [-1,1]){
+    const i=side>0?B.thighL:B.thighR;
+    const z=.145*side, dy=hip-ANKLE, d=Math.hypot(dy,z);
+    const thigh=-Math.atan2(z,dy)-Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
+    const knee=Math.PI-Math.acos(clamp((L1*L1+L2*L2-d*d)/(2*L1*L2),-1,1));
+    rot(T[i],thigh);rot(T[i+1],knee);T[i+2].setFromEuler(E.set(-thigh-knee,.12*side,0,'XYZ'));
+  }
+  const lean=.055+.17*speed+.48*flyPitch;
+  rot(T[B.spine],lean*.55,.10,-roll*.42);
+  rot(T[B.chest],lean*.45+.009*breath,.08,-roll*.24);
+  rot(T[B.head],flyPitch*.86-lean,-.18+clamp(turnRate*.14,-.32,.32),-roll*.24);
+  rot(T[B.armL],-.28-speed*.12,-.21,.29+roll*.45);
+  rot(T[B.foreL],-.78,-.54,.06);
+  rot(T[B.armR],.16+.19*speed,.12,-.31+roll*.45);
+  rot(T[B.foreR],-.48,.2,0);
+  const wind=.11+.46*speed;
+  rot(T[B.hair1],wind+.045*breath,0,roll*.64);
+  rot(T[B.hair2],wind*.74+.09*Math.sin(t*TAU/GAIT.breath-.8),0,roll*.7);
+  rot(T[B.sash],wind*.77,0,.08*breath+roll);
+  return pose;
+}
+
 const DOWN = new THREE.Vector3(0, -1, 0), V = new THREE.Vector3(), Q = new THREE.Quaternion();
 const aim = (q, x, y, z, parent) => { q.setFromUnitVectors(DOWN, V.set(x, y, z).normalize()); if (parent) q.premultiply(Q.copy(parent).invert()); return q; };
 /** Sitting on a bench or stool ('sit'), or cross-legged ('meditate'). The root is on the seat's top. */
@@ -131,3 +163,4 @@ export function seated(pose, kind, t) {
 export function blend(out, a, b, k) {
   out.turn.forEach((q, i) => q.slerpQuaternions(b.turn[i], a.turn[i], k)); out.lift = mix(b.lift, a.lift, k); out.shift = mix(b.shift, a.shift, k); out.fold = mix(b.fold, a.fold, k); return out;
 }
+

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { ARENA as A } from '../timing.js';
+import { ARENA as A, SPIRIT } from '../timing.js';
 import { U } from '../world/air.js';
 import { clamp,smooth } from '../world/noise.js';
 import { TAU,tonemap } from './kit.js';
@@ -45,6 +45,14 @@ export function guardian(id,low,high){
       vec3 p=position,N=normal; c=paint; obj=p; cavity=occlusion; vJoint=joint;
       float walk=motion.x,speed=motion.y,attack=motion.z,time=motion.w;
       float step=sin(walk)*speed;
+      ${id>=15?`
+        p.y+=.065*sin(time*${SPIRIT.hover});
+        if(joint==20.)p.y+=.043*sin(time*${SPIRIT.hover}-.8);
+        if(joint==21.||joint==22.){
+          float reach=smoothstep(.24,.99,abs(p.x));
+          p.y+=reach*(.093*sin(time*${SPIRIT.hover}-abs(p.x)*2.)-.17*attack);
+          p.z+=reach*(.42*attack+.05*sin(time*${SPIRIT.hover}+p.y));
+        }`:''}
       if(joint==1.||joint==2.){
         float dir=joint==1.?1.:-1.;
         float weight=1.-smoothstep(.32,.96,p.y);
@@ -207,7 +215,7 @@ export function guardian(id,low,high){
       col+=vec3(.031,.074,.058)*stone*(1.-smoothstep(.61,.83,mineral))*.12;
       col+=vec3(.16,.105,.055)*brass*(.18+.22*strata);
       col*=1.-bone*.08*pits;`:''}
-      ${id>=5?`// AAA Dark-Fantasy Boss Shader (id 5..14): Hammered Armor Scales + Pulsing Lava/Rune Veins + Menacing Rim Aura!
+      ${id>=5&&id<=14?`// AAA Dark-Fantasy Boss Shader (id 5..14): Hammered Armor Scales + Pulsing Lava/Rune Veins + Menacing Rim Aura!
       float scalePat = texture2D(tNoise, vec2(obj.x * 3.4 + obj.z * 2.2, obj.y * 4.8)).g;
       float fineHammer = texture2D(tNoise, uv * vec2(8.5, 9.2) + vec2(vJoint * 0.04, 0.17)).r;
       float runeCrack = 1.0 - smoothstep(0.0, 0.042, abs(grain.b - 0.5) + 0.045 * (scalePat - 0.5));

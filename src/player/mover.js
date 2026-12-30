@@ -9,13 +9,14 @@ const DT = GAIT.tick, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function makeMover(walk, routes, start) {
   const s = { x: start.x, z: start.z, y: walk.feetAt(start.x, start.z), face: start.face, v: 0, phase: 0, turnRate: 0, seat: null, sit: 0, t: 0, flyAlt: 0, flyPitch: 0 };
   let old = { ...s }, path = null, leg = 0, end = null, faceTo = null, rising = false, watch = null, tries = 0, waiting = null;
-  const flight = { active: false, speedMult: 1.0, climb: 0, alt: 0 };
+  const flight = { active: false, speedMult: 1.0, climb: 0, alt: 0, span: 0 };
 
-  function setFlight({ active, speedMult = 1.0, climb } = {}) {
+  function setFlight({ active, speedMult, climb, span } = {}) {
     if (active !== undefined) {
       flight.active = !!active;
-      if (!flight.active) { flight.alt = 0; flight.climb = 0; }
+      if (!flight.active) { flight.alt = 0; flight.climb = 0; flight.speedMult=1; flight.span=0; }
     }
+    if(span!==undefined)flight.span=span;
     if (speedMult !== undefined) flight.speedMult = speedMult;
     if (climb !== undefined) flight.climb = climb;
   }
@@ -67,7 +68,20 @@ export function makeMover(walk, routes, start) {
         s.phase += m / strideOf(Math.max(1, s.v / mult));
       }
       const floorY = Math.max(walk.groundAt(s.x, s.z), 0.25);
-      const targetY = floorY + flight.alt;
+      // Sample the wing sweep and the forward path, leaving room to bank
+      // before the centre of the mount crosses the terrain ridge.
+      let clearance=0;
+      if(flight.span>0){
+        const dx=Math.sin(s.face),dz=Math.cos(s.face);
+        for(const ahead of [-flight.span,0,flight.span,flight.span+s.v*.55]){
+          for(const side of [-flight.span,0,flight.span]){
+            const x=s.x+dx*ahead+dz*side,z=s.z+dz*ahead-dx*side;
+            const rise=walk.groundAt(clamp(x,-1120,1120),clamp(z,-1120,1120))-floorY;
+            clearance=Math.max(clearance,rise);
+          }
+        }
+      }
+      const targetY = floorY + Math.max(flight.alt,clearance);
       s.y += (targetY - s.y) * (1 - Math.exp(-DT / 0.12));
       s.flyAlt = Math.max(0, s.y - floorY);
       s.flyPitch += (flight.climb * 0.24 - s.flyPitch) * (1 - Math.exp(-DT / 0.14));

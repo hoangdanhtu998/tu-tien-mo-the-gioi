@@ -19,7 +19,7 @@ import { makeWeaponHolder, DEFAULT_WEAPON_BY_PERSON } from '../player/weapons.js
 import { CULTIVATION_REALMS, getSectTheme } from '../data/cultivation.js';
 import { ARENA_REALMS } from './realms.js';
 import { attachAdminClient, readAdminConfig } from '../data/admin-store.js';
-import { BOSS_CATALOG } from './bosses-10.js';
+import { roster } from './rules.js';
 import { stage } from './stage.js';
 
 export function enterArena({canvas,body,face,person,tier,params}){
@@ -181,23 +181,9 @@ export function enterArena({canvas,body,face,person,tier,params}){
     if(!battle.attack(vfx,cam.yaw,picked))queued=vfx;
     else queued=null;
   }
-  const BOSS_PACKS={
-    'raid-1':{label:'Trùm: Chiến Khôi · Cự Viên · Ma Long',ids:[5,8,14]},
-    'raid-2':{label:'Trùm: Bạch Cốt · Huyết Hồ · Tu La',ids:[6,7,9]},
-    'raid-3':{label:'Trùm: Cổ Đồng · Ma Bằng · Chu Vương',ids:[10,11,12]},
-    'raid-4':{label:'Trùm: Vạn Kiếm · Ma Long · Tu La',ids:[13,14,9]},
-    ...Object.fromEntries(BOSS_CATALOG.map((b,i)=>['boss-'+b.id,{label:`Boss ${i+1}: ${b.name}`,ids:[b.id,BOSS_CATALOG[(i+1)%10].id,BOSS_CATALOG[(i+2)%10].id]}])),
-    'classic':{label:'Cổ điển: Lục Thủ · Xích Hạt · U Đăng',ids:[0,1,2]},
-  };
-  const META_BY_ID={
-    0:{name:'Lục Thủ',height:2.28,r:.82,mass:1.4,hp:320},
-    1:{name:'Xích Hạt',height:1.1,r:.72,mass:1.0,hp:210},
-    2:{name:'U Đăng',height:1.75,r:.68,mass:.85,hp:185},
-    3:{name:'Thạch Cốt Cổ Tê',height:2.22,r:.76,mass:1.34,hp:340},
-    4:{name:'Huyền Thiết Cổ Giao',height:2.45,r:.82,mass:1.45,hp:360},
-    ...Object.fromEntries(BOSS_CATALOG.map(b=>[b.id,b])),
-  };
-  let curPack=stoneWardenPreview?'classic':'raid-1';
+  const BOSS_PACKS={'thien-luan':{label:'Thiên Luân Vệ · Xích Đao · Tử Dực',ids:[15,16,17]}};
+  const META_BY_ID={15:roster[0],16:roster[1],17:roster[2]};
+  let curPack='thien-luan';
   function applyBeastNames(){
     const ids=BOSS_PACKS[curPack].ids;
     const hpMult=adminCfg.bossHpMult||1;

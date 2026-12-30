@@ -115,7 +115,12 @@ export function makeGround(N) {
       vec2 g1 = texture2D(tBump, lean*vec2(0.034,0.0062)).ba-0.5, g2 = texture2D(tBump, lean*vec2(0.0105,0.0016)).ba-0.5;
       vec2 gFine = texture2D(tBump, rs*vec2(0.85, 0.42)).rg-0.5;
       float cliffCrack = smoothstep(0.12, 0.48, texture2D(tNoise, rs*vec2(0.52, 0.18)).b);
-      c *= mix(1.0, 0.68 + 0.42 * cliffCrack, isRock);
+      // Broken sediment beds catch moss where the cliff flattens and collects water.
+      float seam = vW.y*.84 + n1.r*2.3 + n2.g*.52 + dot(vW.xz,vec2(.05,-.035));
+      float stratum = (1.-smoothstep(.04,.23,abs(sin(seam))))*(1.-smoothstep(.15,.8,fwidth(seam)));
+      float moss = smoothstep(.38,.72,wn.y)*smoothstep(.48,.75,n1.g*.6+n2.r*.4);
+      c *= mix(1.,.7+.4*cliffCrack-.18*stratum,isRock);
+      c = mix(c,vec3(.076,.109,.053)*(.7+.55*n3.g),isRock*moss*.7);
       vec3 tang = abs(wn.x) > abs(wn.z) ? vec3(0.0,0.0,1.0) : vec3(1.0,0.0,0.0);
       wn += (tang*(g1.x*1.05+g2.x*1.28+gFine.x*0.95*near) + vec3(0.0,1.0,0.0)*(g1.y*0.42+g2.y*0.52+gFine.y*0.65*near)) * isRock;
       wn = normalize(wn);

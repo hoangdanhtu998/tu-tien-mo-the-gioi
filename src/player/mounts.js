@@ -1,5 +1,9 @@
+import {creatureWake} from './creatureWake.js';
 // Pháp Bảo (Flying Dharma Treasures), Thú Cưỡi (Blender-Sculpted Spirit Mounts)
 // & Linh Thú Đồng Hành (Spirit Beast Companions) — Deterministic single time `t`.
+import {flightBank} from './gait.js';
+import { U } from '../world/air.js';
+import { SPIRIT } from '../timing.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -9,6 +13,8 @@ export const MOUNTS = [
   { id: 'kim-lien',    name: 'Cửu Phẩm Kim Liên Đài',            kind: 'phap-bao', lift: 2.30, speedMult: 1.65, camReach: 9.0,  desc: 'Pháp Bảo · Bảo tọa sen vàng khổng lồ 18 cánh tỏa linh quang.' },
   { id: 'ho-lo',       name: 'Huyền Thiên Cổ Hồ Lô',             kind: 'phap-bao', lift: 2.50, speedMult: 1.75, camReach: 9.4,  desc: 'Pháp Bảo · Cổ hồ lô khổng lồ phun sương vân khí.' },
   { id: 'than-long',   name: 'Ứng Long · Thái Cổ Cự Long',       kind: 'thu-cuoi', lift: 4.80, speedMult: 2.35, camReach: 19.5, desc: 'Thú Cưỡi Thần Thú · Kim Long khổng lồ dài 26m uy chấn sơn hà.' },
+  { id: 'loi-long', name: 'Lôi Long · Huyền Hải', kind: 'thu-cuoi', lift: 22.0, speedMult: 2.35, camReach: 33, desc: 'Long vương biển sâu, hai tầng vây ngọc viền kim.' },
+  { id: 'nguyet-phuong', name: 'Nguyệt Phượng · Vân Tiêu', kind: 'thu-cuoi', lift: 21.0, speedMult: 2.25, camReach: 38, desc: 'Phượng hoàng cánh bạc, chín dải lông đuôi chàm lam.' },
   { id: 'linh-phuong', name: 'Chu Tước · Cửu Thiên Thần Phượng', kind: 'thu-cuoi', lift: 4.50, speedMult: 2.25, camReach: 17.5, desc: 'Thú Cưỡi Thần Thú · Phượng Hoàng lửa sải cánh 20m rực trời.' },
 ];
 
@@ -419,7 +425,7 @@ function makeCreatureEmbers({ count = 160, spanX = 2.6, spanY = 1.4, spanZ = 3.2
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float fade = sin(life * 3.14159);
-        gl_PointSize = clamp(uSize * (0.5 + 0.8 * aSeed.x) * fade * (10.0 / max(1.8, -mv.z)), 3.0, 42.0);
+        gl_PointSize = clamp(uSize * (0.5 + 0.8 * aSeed.x) * fade * (3.2 / max(2.0, -mv.z)), 1.0, 8.0);
       }`,
     fragmentShader: `
       uniform vec3 uColA, uColB;
@@ -432,7 +438,7 @@ function makeCreatureEmbers({ count = 160, spanX = 2.6, spanY = 1.4, spanZ = 3.2
         float star = exp(-abs(q.x) * 20.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 20.0) * exp(-abs(q.x) * 5.0);
         float a = clamp((core * 1.2 + star * 0.85 + pow(1.0 - r, 2.5) * 0.45) * sin(vLife * 3.14159), 0.0, 1.0);
         vec3 col = mix(uColA, uColB, vLife * 0.75 + vMix * 0.25);
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(col, a * 0.65);
       }`,
   });
   const pts = new THREE.Points(geo, mat);
@@ -457,10 +463,11 @@ function attachCreatureVfx(group, vfxKind, scale) {
       const m1 = new THREE.Mesh(geo, flameMat);
       m1.position.set(s.x, s.y, s.z);
       m1.rotation.y = s.ry;
+      m1.name = s.x < 0 ? "WingR" : s.x > 0 ? "WingL" : "Train";
       group.add(m1);
     }
     const embers = makeCreatureEmbers({
-      count: 220, spanX: 2.6 * scale, spanY: 1.3 * scale, spanZ: 2.8 * scale,
+      count: 115, spanX: 2.6 * scale, spanY: 1.3 * scale, spanZ: 2.8 * scale,
       colA: '#fff4b8', colB: '#ff4a08', riseSpeed: 1.35, sizeMul: 22.0,
     });
     group.add(embers.pts);
@@ -468,17 +475,17 @@ function attachCreatureVfx(group, vfxKind, scale) {
   } else if (vfxKind === 'dragon-gold' || vfxKind === 'dragon-jade') {
     const isJade = vfxKind === 'dragon-jade';
     const embers = makeCreatureEmbers({
-      count: isJade ? 95 : 190,
+      count: isJade ? 28 : 104,
       spanX: 1.5 * scale, spanY: 1.3 * scale, spanZ: 3.6 * scale,
       colA: isJade ? '#c8ffff' : '#fff4b8',
       colB: isJade ? '#2cc8dc' : '#f29c24',
-      riseSpeed: 0.95, sizeMul: isJade ? 17.0 : 21.0,
+      riseSpeed: 0.95, sizeMul: isJade ? 11.0 : 21.0,
     });
     group.add(embers.pts);
     updaters.push((t) => { embers.mat.uniforms.uTime.value = t; });
   } else if (vfxKind === 'fox-rose') {
     const embers = makeCreatureEmbers({
-      count: 75, spanX: 0.9 * scale, spanY: 0.7 * scale, spanZ: 1.1 * scale,
+      count: 36, spanX: 0.9 * scale, spanY: 0.7 * scale, spanZ: 1.1 * scale,
       colA: '#fff4fa', colB: '#ff6e92', riseSpeed: 0.85, sizeMul: 16.0,
     });
     group.add(embers.pts);
@@ -491,29 +498,32 @@ function attachCreatureVfx(group, vfxKind, scale) {
 function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flapWings = false, swim = false, applyDragonScales = false, applyPhoenixFeathers = false, vfxKind = null }) {
   const g = new THREE.Group();
   let model = null, wingL = null, wingR = null;
-  const vfxUpdaters = vfxKind ? attachCreatureVfx(g, vfxKind, scale) : [];
+  const aura = new THREE.Group();
+  const vfxUpdaters = vfxKind ? attachCreatureVfx(aura, vfxKind, scale) : [];
   const uSwimTime = { value: 0 };
 
   loadGlb(url).then((sc) => {
     sc.rotation.y = Math.PI;
     sc.scale.setScalar(scale);
+    if (scale>2) yOffset = -(applyDragonScales ? .405 : .61)*scale;
     sc.position.y = yOffset;
     const dMaps = applyDragonScales ? getDragonScaleMaps() : null;
     const pMaps = applyPhoenixFeathers ? getPhoenixFeatherMaps() : null;
     sc.traverse((o) => {
       if (o.isMesh && o.material) {
+        if (o.name.startsWith('Rider_')) o.visible = scale>2;
         o.material = o.material.clone();
-        if (dMaps && o.material.name === 'DragonScales') {
-          if (!tint) o.material.map = dMaps.map;
+        if (dMaps && ['DragonScales','StormScales'].includes(o.material.name)) {
+          if (!tint && o.material.name === 'DragonScales') o.material.map = dMaps.map;
           o.material.bumpMap = dMaps.bumpMap;
-          o.material.bumpScale = 0.036;
+          o.material.bumpScale = 0.008;
           o.material.roughness = 0.26;
           o.material.metalness = 0.54;
           o.material.needsUpdate = true;
         } else if (pMaps && (o.material.name === 'PhxCrimson' || o.material.name === 'PhxFlame')) {
           if (!tint) o.material.map = pMaps.map;
           o.material.bumpMap = pMaps.bumpMap;
-          o.material.bumpScale = 0.038;
+          o.material.bumpScale = 0.009;
           o.material.roughness = 0.28;
           o.material.metalness = 0.38;
           o.material.emissive.set(o.material.name === 'PhxFlame' ? '#ff6410' : '#961a06');
@@ -524,21 +534,124 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
           o.material.bumpScale = 0.012;
           o.material.needsUpdate = true;
         }
+        const surface=o.material;
+        if (/Scales|PhxFlame|PhxCrimson/.test(surface.name)) {
+          surface.roughness=.77;
+          surface.metalness=.04;
+          surface.emissiveIntensity=surface.name==='PhxFlame'?.13:.027;
+        }
         // LIVE GPU Serpentine Swimming Wave along Dragon's spine (keeps rider saddle steady while head & tail swim gracefully!)
-        if (applyDragonScales) {
-          o.material.onBeforeCompile = (sh) => {
+        // Read the bind position in creature space so jaw, horns and mane stay together.
+        const fox = o.parent?.name.startsWith('Fox_Tail_') || o.name.startsWith('Fox_Tail_');
+        const plume = o.name.startsWith('Phoenix_Tail');
+        if (applyDragonScales || fox || plume) {
+          const offset = o.parent.name === 'Dragon_Head' ? o.parent.position.z : 0;
+          const bend = fox ? `
+            float brush = smoothstep(.28, 1.18, position.z);
+            transformed.x += .076*brush*sin(uSwimT*${SPIRIT.tail} + position.x*2.1 - position.z);
+            transformed.y += .053*brush*cos(uSwimT*${SPIRIT.tail} + position.x*2.4);
+          ` : plume ? `
+            float plume = smoothstep(1.55,4.65,position.z);
+            transformed.y += .28*plume*sin(position.z*1.9-uSwimT*${SPIRIT.plume}+position.x*.55);
+            transformed.x += .16*plume*cos(position.z-uSwimT*${SPIRIT.tail});
+          ` : `
+            float spine = clamp(position.z + uOffset, -2.85, 4.1);
+            float flex = smoothstep(.36, 2.4, abs(spine));
+            transformed.x += sin(spine*.95-uSwimT*${SPIRIT.wave})*.26*flex;
+            transformed.y += cos(spine*.85-uSwimT*${SPIRIT.tail})*.14*flex;
+          `;
+          o.material.onBeforeCompile = sh => {
+            if (fox) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
+              #include <color_fragment>
+              float fur = .024*sin(vBumpMapUv.y*175. + vBumpMapUv.x*7.);
+              float pink = smoothstep(.54,.96,vBumpMapUv.x + fur);
+              diffuseColor.rgb *= mix(vec3(1.),vec3(.93,.095,.28),pink);
+            `);
             sh.uniforms.uSwimT = uSwimTime;
+            sh.uniforms.uOffset = {value:offset};
             sh.vertexShader = sh.vertexShader
-              .replace('#include <common>', '#include <common>\nuniform float uSwimT;')
-              .replace('#include <begin_vertex>', `
-                #include <begin_vertex>
-                float dSaddle = abs(transformed.z + 0.55);
-                float flex = smoothstep(0.35, 2.2, dSaddle);
-                transformed.x += sin(transformed.z * 0.95 + uSwimT * 2.4) * 0.26 * flex;
-                transformed.y += cos(transformed.z * 0.85 + uSwimT * 2.0) * 0.14 * flex;
-              `);
+              .replace('#include <common>', '#include <common>\nuniform float uSwimT, uOffset;')
+              .replace('#include <begin_vertex>', '#include <begin_vertex>\n'+bend);
           };
-          o.material.customProgramCacheKey = () => `dragon-swim-${o.material.name}-${tint ? 't' : 'g'}`;
+          o.material.customProgramCacheKey = () => fox?'brush':plume?'plume':'spine';
+        }
+        {
+          const deform = surface.onBeforeCompile;
+          const blade = /Coverts|Primaries|Secondaries|Marginal|StormFin|Phoenix_Tail_|Crest|Dorsal|Mane|Mantle|Ruff|Tuft/.test(o.name);
+          const train = o.name.startsWith('Phoenix_Tail_');
+          const scales = /Scales/.test(surface.name)||o.name==='Phoenix_Body';
+          const storm = surface.name==='StormMane';
+          const key = [surface.customProgramCacheKey(),blade,train,scales,storm,scale>2].join('/');
+          surface.customProgramCacheKey = () => 'plumage/'+key;
+          surface.onBeforeCompile = sh => {
+            deform.call(surface,sh);
+            if (blade || scales) {
+              sh.uniforms.tPlume=uSwimTime;
+              sh.vertexShader='varying vec2 quillUV;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nquillUV=uv;');
+              sh.fragmentShader='uniform float tPlume; varying vec2 quillUV;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+                vec2 qv = quillUV;
+                ${blade?`
+                  float r=abs(fract(qv.y*2.)-.5)*2.;
+                  float u=qv.x-.12*r-.044*r*r;
+                  float fine=1.-smoothstep(.004,.021,fwidth(u));
+                  float lines=sin(u*301.+1.7*sin(98.*u)+2.*r);
+                  float slit=smoothstep(.82,1.,sin(u*87.+1.3*sin(77.*u)));
+                  float shaft=1.-smoothstep(.009,.064+fwidth(r)*.3,r);
+                  float tip=smoothstep(.69,1.,u+.07*r);
+                  float edge=smoothstep(.72,.99,r);
+                  float glint=pow(max(0.,cos(6.28318*(u-.28*tPlume))),23.);
+                  outgoingLight*=mix(vec3(.18,.24,.35),vec3(1.06,.99,.87),smoothstep(.03,.87,u+.21*r));
+                  outgoingLight*=.85+.14*lines*fine+.12*sin(54.*u)*fine+.18*r-.56*slit*edge*fine;
+                  outgoingLight+=vec3(.33,.22,.092)*shaft*(.23+.6*qv.x);
+                  outgoingLight+=vec3(.29,.165,.054)*tip*(.58+.42*lines*fine);
+                  outgoingLight+=${storm?'vec3(.07,.55,.47)':'vec3(.46,.51,.82)'}*glint*(edge*.32+shaft*.45)*smoothstep(.24,.85,qv.x);
+                  ${train?`
+                    float eye=length(vec2((qv.x-.785)*12.,r*1.35));
+                    float ring=1.-smoothstep(.035,.106,abs(eye-.82));
+                    vec3 ink=mix(vec3(.004,.012,.035),vec3(.012,.24,.26),smoothstep(.23,.54,eye));
+                    ink=mix(ink,vec3(.64,.347,.071),ring);
+                    outgoingLight=mix(outgoingLight,ink*(.87+.14*lines*fine),1.-smoothstep(.89,1.04,eye));
+                  `:''}
+                `:`
+                  vec2 tile=qv*vec2(10.,18.);
+                  float detail=1.-smoothstep(.28,.98,length(fwidth(tile)));
+                  tile.x+=.5*mod(floor(tile.y),2.);
+                  tile.x+=1.34*pow(abs(fract(tile.y)-.5),2.);
+                  float lip=fract(tile.x);
+                  float mottling=fract(sin(dot(floor(tile),vec2(31.4,71.1)))*4719.);
+                  float bevel=smoothstep(.68,.94,lip)*(1.-smoothstep(.94,1.,lip));
+                  outgoingLight*=mix(.82,.38+.52*smoothstep(.07,.82,lip)+.27*mottling,detail);
+                  outgoingLight+=diffuseColor.rgb*detail*.38*bevel;
+                `}
+                #include <opaque_fragment>`);
+            }
+            if (scale<=2) return;
+            // Feather only the part of the mount actually between the camera
+            // and the rider. Saddle and distant wing remain opaque.
+            sh.uniforms.riderOrigin={value:g.parent?.position ?? g.position};
+            sh.fragmentShader='uniform vec3 riderOrigin;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+              vec3 center=(viewMatrix*vec4(riderOrigin+vec3(0.,.98,0.),1.)).xyz;
+              vec3 towardRider=normalize(center);
+              float nearSide=length(center)+dot(vViewPosition,towardRider);
+              if(nearSide>.6){
+                vec3 offset=-vViewPosition-center;
+                vec3 perpendicular=offset-dot(offset,towardRider)*towardRider;
+                vec3 up=vec3(0.,1.,0.)-towardRider*towardRider.y;
+                float gap=length(perpendicular-clamp(perpendicular.y,-.52,.52)*up);
+                float coverage=(1.-smoothstep(.35,.73,gap))*smoothstep(.60,1.45,nearSide);
+                if(coverage>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+              }
+              #include <opaque_fragment>`);
+            Object.assign(sh.uniforms,{mountSun:U.uSun,mountNight:U.uNight});
+            sh.fragmentShader = 'uniform vec3 mountSun; uniform float mountNight;\n'+sh.fragmentShader.replace('#include <lights_fragment_end>',`
+              #include <lights_fragment_end>
+              vec3 Nw = inverseTransformDirection(normal,viewMatrix);
+              float sky = .5+.5*Nw.y;
+              float light = max(0.,dot(Nw,mountSun));
+              float rim = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+              totalEmissiveRadiance += diffuseColor.rgb*(vec3(.07,.091,.13)+vec3(.24,.31,.38)*sky+vec3(.76,.61,.44)*light)*(1.-.58*mountNight)
+                + vec3(.16,.25,.34)*rim*(.036+.24*light);`);
+          };
         }
         if (tint) {
           if (o.material.name === 'DragonScales' && tint.scale) {
@@ -556,8 +669,16 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
     });
     wingL = sc.getObjectByName('WingL');
     wingR = sc.getObjectByName('WingR');
+    if(scale>2 && vfxKind==='dragon-jade') creatureWake(sc,uSwimTime,!!applyDragonScales);
     model = sc;
-    g.add(sc);
+    aura.position.y = yOffset;
+    g.add(sc, aura);
+    if (wingL && wingR) {
+      for (const ribbon of [...aura.children]) {
+        if (ribbon.name === 'WingL') wingL.attach(ribbon);
+        if (ribbon.name === 'WingR') wingR.attach(ribbon);
+      }
+    }
   }).catch((e) => console.warn('[mounts] GLB load failed:', url, e));
 
   return {
@@ -566,15 +687,15 @@ function buildGlbCreature(url, { scale = 1.0, yOffset = -0.55, tint = null, flap
       uSwimTime.value = t;
       for (const fn of vfxUpdaters) fn(t);
       if (!model) return;
-      if (swim) {
+      if (swim && scale<=2) {
         model.position.y = yOffset + Math.sin(t * 2.2) * 0.10;
         model.rotation.z = Math.sin(t * 1.7) * 0.04;
       }
       if (flapWings && wingL && wingR) {
-        const fl = Math.sin(t * 4.2) * 0.36;
+        const fl = (Math.sin(t * SPIRIT.flap) + .12*Math.sin(t * SPIRIT.flap * 2)) * .33;
         wingL.rotation.z = fl;
         wingR.rotation.z = -fl;
-        model.position.y = yOffset + Math.sin(t * 4.2 - 0.8) * 0.14;
+        if(scale<=2)model.position.y = yOffset + Math.sin(t * SPIRIT.flap - 0.8) * 0.14;
       }
     },
   };
@@ -595,6 +716,18 @@ export function buildMountModel(id, isPreview = false) {
     const m = buildCelestialGourd();
     if (!isPreview) m.root.scale.setScalar(2.35);
     return m;
+  }
+  if (id === 'loi-long') {
+    return buildGlbCreature('./mounts/storm-dragon.glb', {
+      scale:isPreview ? .65 : 4.25, yOffset:isPreview?-.36:-1.68,
+      swim:true,applyDragonScales:true,vfxKind:'dragon-jade'
+    });
+  }
+  if (id === 'nguyet-phuong') {
+    return buildGlbCreature('./mounts/moon-phoenix.glb', {
+      scale:isPreview ? .62 : 3.74, yOffset:isPreview?-.33:-1.68,
+      flapWings:true,vfxKind:'dragon-jade'
+    });
   }
   if (id === 'than-long') {
     // TITAN 26m COLOSSAL GOLDEN DRAGON + Golden Spirit-Cloud & Spark Aura VFX!
@@ -683,7 +816,7 @@ export function makeMountSystem(scene) {
     update(t, px, py, pz, face, pitch = 0, turnRate = 0) {
       if (curMount) {
         mountAnchor.position.set(px, py + curMeta.lift, pz);
-        mountAnchor.rotation.set(-pitch, face, Math.max(-0.35, Math.min(0.35, -turnRate * 0.14)), 'YXZ');
+        mountAnchor.rotation.set(-pitch, face, flightBank(turnRate), 'YXZ');
         curMount.update(t);
       }
       if (curComp) {

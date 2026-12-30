@@ -51,10 +51,10 @@ export function stage(canvas,tier,weather,mobile,reduced,hold,stoneWardenPreview
     }
     return pool.get(id);
   };
-  let activeIds=[]; // Old monsters removed — clean Martial Practice Arena!
+  let activeIds=[];
   const flare={value:new T.Vector4()};
   floor.mesh.material.uniforms.flare=flare;
-  const enemies=[];
+
   const activeEnemies=()=>activeIds.map(getGuardian);
   let shadows;
   const uRealm={value:0};
@@ -100,7 +100,7 @@ export function stage(canvas,tier,weather,mobile,reduced,hold,stoneWardenPreview
     renderer.info.reset();
     if(!low){
       if(!shadows){
-        shadows=makeShadows(enemies,me.body,tier==='high');
+        shadows=makeShadows(cur,me.body,tier==='high');
         Object.assign(floor.mesh.material.uniforms,{sunDepth:{value:shadows.atlas.depthTexture},
           sunMatrix:{value:shadows.matrix},texel:{value:1/shadows.atlas.width}});
       }
@@ -121,7 +121,7 @@ export function stage(canvas,tier,weather,mobile,reduced,hold,stoneWardenPreview
     return cfg;
   }
   return {arena:true,damage,impact,slam,hunters,rain:t=>rainAt(t,weather),
-    setBeastIds(ids){activeIds=ids.slice(0,3);activeIds.forEach(getGuardian);},
+    setBeastIds(ids){if(ids.every((id,i)=>id===activeIds[i]))return;shadows?.dispose();shadows=null;activeIds=ids.slice(0,3);activeIds.forEach(getGuardian);},
     setRealm,
     reset(){shock=-10;strength=0;wind.value.w=0;damage.reset();impact.reset();slam.reset();hunters.reset();},
     dispose(){shadows?.dispose();impact.dispose();slam.dispose();hunters.dispose();atmo.dispose();realmSets.dispose();removeEventListener('resize',resize);},quality:q,U,camera,renderer,scene,walk,floor,pulse,debris,draw,setWeather(next){weather=next;}};

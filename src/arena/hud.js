@@ -70,7 +70,7 @@ export function arenaHud(api,school,weather){
   const bossSel=button('beasts');
   for(const [val,label] of api.bossOptions)bossSel.add(new Option(label,val));
   bossSel.onchange=()=>api.beasts(bossSel.value);
-  bossSel.hidden=true; // Old monsters removed until new bosses are built
+  bossSel.hidden=api.bossOptions.length<2;
   button('mode').onclick=()=>api.mode();button('exit').onclick=api.exit;
   button('reset').onclick=()=>api.reset();button('evade').onclick=api.dodge;
   button('book').onclick=()=>toggle(true);button('close').onclick=()=>toggle(false);

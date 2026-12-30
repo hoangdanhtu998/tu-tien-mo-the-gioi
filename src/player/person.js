@@ -131,20 +131,25 @@ const SURF = (studio) => /* glsl */`
           wn = normalize(wn + tanT * (h1 * 0.22 + h2 * 0.10 + engrave * 0.16) + tanS * (h1 * 0.18 - engrave * 0.14));
         } else {
           // Dual-scale slubbed raw-silk twill weave + embossed jacquard cloud-brocade + raised gold bullion trim!
+          float thread = 1.0-smoothstep(.004,.021,length(fwidth(vT)));
           float slubX = sin(vT.x * 155.0 + nr.r * 5.0) * 0.55 + sin(vT.x * 310.0 + vT.y * 90.0) * 0.45;
           float slubY = sin(vT.y * 185.0 + nr.g * 5.0) * 0.55 + cos(vT.y * 340.0 - vT.x * 80.0) * 0.45;
           float broc = sin(vT.x * 48.0 + sin(vT.y * 36.0) * 1.9) * cos(vT.y * 44.0 + cos(vT.x * 32.0) * 1.7);
           float embRidge = sin((vT.x + vT.y) * 260.0) * trim;
-          wn = normalize(wn + tanT * (slubX * 0.16 + broc * 0.12 + embRidge * 0.24) + tanS * (slubY * 0.16 - broc * 0.10 + embRidge * 0.20));
+          wn = normalize(wn + tanT * (slubX * .078 * thread + broc * 0.12 + embRidge * 0.24) + tanS * (slubY * .078 * thread - broc * 0.10 + embRidge * 0.20));
         }
       }
       if (m < 0.5 || m > 4.5) c *= uSkin;
       if (m > 4.5) {
         vec4 f = facePix(vF.xy);
         float fMask = f.a * uFaceOn * smoothstep(0.18, 0.62, vF.w) * smoothstep(0.020, 0.045, vF.z);
-        c = mix(c, f.rgb, fMask);
+        // Keep shadowed lids and the lip line legible as facial texels minify.
+        vec2 orbit = (vec2(abs(vF.x),vF.y)-uFEye.xy) / max(uFEye.zw,vec2(.003));
+        float socket = exp(-.42*orbit.x*orbit.x-.32*(orbit.y-.38)*(orbit.y-.38));
+        vec3 faceInk=clamp(f.rgb*(1.0-.22*socket),0.,1.);
+        c = mix(c, faceInk, fMask);
         // Natural human 3D facial planes (gentle 24% dome softening so real cheekbones, brow ridge & nose catch studio light!)
-        vec3 domeN = normalize(vec3(vF.x * 4.2, (vF.y - 1.610) * 2.8, 0.90));
+        vec3 domeN = normalize(wn + tanT * vF.x * 3.2 + tanS * (vF.y - 1.610) * 2.1);
         wn = normalize(mix(wn, domeN, 0.24 * fMask));
         // Living Corneal Eye Catchlights & Satin Lip Sheen (makes both painted & Image-to-Face eyes sparkle with soul!)
         vec2 eyeRel = vec2(abs(vF.x) - uFEye.x, vF.y - uFEye.y) / max(uFEye.zw, vec2(0.003));
@@ -152,7 +157,7 @@ const SURF = (studio) => /* glsl */`
         float glint1 = exp(-dot(eyeRel - vec2(0.24, 0.28), eyeRel - vec2(0.24, 0.28)) * 32.0);
         float glint2 = exp(-dot(eyeRel - vec2(-0.26, -0.18), eyeRel - vec2(-0.26, -0.18)) * 46.0) * 0.35;
         float corneaSpec = pow(max(0.0, dot(reflect(vv, wn), normalize(uSun + vec3(0.0, 0.25, 0.35)))), 64.0);
-        glow += (vec3(1.0, 0.97, 0.92) * (glint1 * 0.28 + glint2 * 0.16) + uSunCol * corneaSpec * 0.18) * eyeMask;
+        glow += (vec3(1.0, 0.97, 0.92) * (glint1 * 0.15 + glint2 * 0.09) + uSunCol * corneaSpec * 0.18) * eyeMask;
         // Tiên Nhãn (Awakened Immortal Eyes from Nguyên Anh lvl 3+) & Forehead Tiên Ấn (from Hóa Thần lvl 4+)
         float eyeAwaken = smoothstep(2.2, 5.5, uRealm);
         glow += uRealmCol * (0.42 * eyeAwaken * (1.0 - smoothstep(0.18, 0.72, length(eyeRel)))) * eyeMask;
@@ -177,10 +182,13 @@ const SURF = (studio) => /* glsl */`
       if (m < 0.5 || m > 4.5) {
         // Pre-integrated warm Skin Subsurface Scattering + Where Winds Meet Cool-Blue Wuxia Rim Light
         float dl = dot(wn, uSun);
-        float sssWrap = exp(-pow((dl - 0.08) * 2.2, 2.0));
+        float daylight=clamp(max(uSunCol.r,max(uSunCol.g,uSunCol.b))*max(0.,dl),0.,1.);
+        c *= mix(vec3(1.),vec3(.75,.69,.65),daylight);
+        float scatter = (dl - .08)*2.2;
+        float sssWrap = exp(-scatter*scatter);
         float skinRim = pow(max(0.0, 1.0 - abs(dot(wn, vv))), 2.6);
-        glow += c * uSunCol * vec3(0.24, 0.095, 0.062) * (sssWrap * 1.15) * max(uSun.y + 0.18, 0.12);
-        glow += mix(vec3(0.55, 0.74, 1.0), uSunCol, 0.35) * skinRim * 0.26;
+        glow += c * uSunCol * vec3(0.24, 0.095, 0.062) * (sssWrap * .82) * max(uSun.y + 0.18, 0.12);
+        glow += mix(vec3(0.55, 0.74, 1.0), uSunCol, 0.35) * skinRim * (.075 + .105*max(dl,0.)) * nr.b;
       }
       vec3 rv = reflect(vv, wn); float spec = m > 2.5 && m < 3.5 ? 1.0 : trim*0.45;
       if (m > 0.5 && m < 1.5) { float band = pow(1.0 - abs(dot(normalize(vN), normalize(uSun - vv))), 1.0); glow += c*uSunCol*0.35*pow(1.0-band, 6.0)*max(uSun.y, 0.0); }
@@ -193,13 +201,16 @@ const SURF = (studio) => /* glsl */`
           // 4A Kajiya-Kay Dual-Lobe Anisotropic Hair Shading + Fine Strand Micro-Detail
           float strand = .5 + .5 * sin(420. * vT.x + 6.5 * nr.r + 3.2 * sin(vT.y * 28.));
           float strandFine = .5 + .5 * sin(860. * vT.x - 4.0 * nr.g);
+          float strandsVisible=1.-smoothstep(.002,.014,length(fwidth(vT)));
+          strand=mix(.5,strand,strandsVisible);
+          strandFine=mix(.5,strandFine,strandsVisible*strandsVisible);
           float shift = (strand - .5) * .22 + (nr.g - .5) * .18;
           vec3 Hhair = normalize(uSun - vv);
           vec3 T1 = normalize(vec3(wn.x * .35, 1.0, wn.z * .35) + wn * (shift - .08));
           vec3 T2 = normalize(vec3(wn.x * .35, 1.0, wn.z * .35) + wn * (shift + .14));
-          float sinTH1 = sqrt(max(.0001, 1. - pow(dot(T1, Hhair), 2.)));
-          float sinTH2 = sqrt(max(.0001, 1. - pow(dot(T2, Hhair), 2.)));
-          float specPrimary = pow(sinTH1, 42.) * .42;
+          float sinTH1 = sqrt(max(.0001, 1. - dot(T1,Hhair)*dot(T1,Hhair)));
+          float sinTH2 = sqrt(max(.0001, 1. - dot(T2,Hhair)*dot(T2,Hhair)));
+          float specPrimary = pow(sinTH1, 42.) * .25 * (.52+.48*strand);
           float specSecondary = pow(sinTH2, 16.) * .26;
           float rootDepth = smoothstep(.18, .92, nr.b);
           c *= (.68 + .26 * strand + .12 * strandFine) * (.78 + .22 * rootDepth);
@@ -242,7 +253,10 @@ const SURF = (studio) => /* glsl */`
           float brocPattern = smoothstep(0.38, 0.78, 0.5 + 0.5 * sin(vT.x * 48.0 + sin(vT.y * 36.0) * 1.9) * cos(vT.y * 44.0 + cos(vT.x * 32.0) * 1.7));
           float charlie = pow(max(0.0, 1.0 - abs(dot(wn, vv))), 1.95);
           float seamAO = 1.0 - smoothstep(0.02, 0.16, trim) * (1.0 - smoothstep(0.16, 0.36, trim)) * 0.34;
-          float bullion = 0.72 + 0.52 * sin((vT.x + vT.y) * 260.0) * trim;
+          float weave = 1.-smoothstep(.004,.021,length(fwidth(vT)));
+          fineTwill = mix(.5,fineTwill,weave);
+          slub=mix(.5,slub,weave);
+          float bullion = 0.84 + 0.31 * weave * sin((vT.x + vT.y) * 260.0) * trim;
           // Subtle tone-on-tone jacquard pattern + woven thread micro-contrast (stays crisp at ALL distances!)
           c *= (0.80 + 0.26 * slub + 0.10 * fineTwill) * (0.90 + 0.18 * brocPattern) * seamAO;
           c = mix(c, c * bullion, trim * 0.65);
@@ -252,9 +266,10 @@ const SURF = (studio) => /* glsl */`
           float hemGlow = trim * (0.28 + 0.85 * embAwaken) * bullion;
           float celestialVeins = veinFlow * smoothstep(3.0, 6.0, uRealm) * (0.25 + 0.75 * charlie);
           vec3 Hsilk = normalize(uSun - vv);
-          float silkSpec = pow(max(0.0, dot(wn, Hsilk)), mix(18.0, 44.0, trim)) * (0.14 + 0.48 * brocPattern + 0.65 * trim);
-          glow += mix(c * 0.55 + vec3(.06,.05,.07), vec3(.96,.74,.34), trim * 0.85) * (0.04 + 0.42 * charlie * (0.7 + 0.5 * brocPattern) + 0.18 * key + silkSpec) * fibre;
-          glow += uRealmCol * (charlie * realmNorm * 0.52 + hemGlow * 0.42 + celestialVeins * 0.58) * fibre;
+          float yarn = dot(tanS,Hsilk);
+          float silkSpec = (.4+.6*exp(-yarn*yarn*12.)) * pow(max(0.0, dot(wn, Hsilk)), mix(18.0, 44.0, trim)) * (0.14 + 0.48 * brocPattern + 0.65 * trim);
+          glow += mix(c * 0.55 + vec3(.06,.05,.07), vec3(.96,.74,.34), trim * 0.85) * (0.04 + 0.145 * charlie * (0.7 + 0.5 * brocPattern) + 0.09 * key + silkSpec*.46) * fibre;
+          glow += uRealmCol * (charlie * realmNorm * 0.52 + hemGlow * 0.22 + celestialVeins * 0.58) * fibre;
         }
       }
       if(uDrench.x+uDrench.y>0. && m>0.5 && m<4.5){
@@ -267,7 +282,7 @@ const SURF = (studio) => /* glsl */`
         glow+=wet*vec3(.48,.61,.71)*(.094+.24*spec+.32*track)*pow(max(.0,dot(rv,uSun)),mix(23.,65.,spec));
         glow+=wet*track*vec3(.018,.027,.039);
       }
-      diffuseColor.rgb = c; ao = mix(0.50, 1.0, nr.b)*(0.86+0.14*wn.y);
+      diffuseColor.rgb = c; ao = mix(0.38, 1.0, nr.b)*(0.86+0.14*wn.y);
       glow += c*spec*(mix(uHorizon, uZenith, clamp(rv.y, 0.0, 1.0))*0.55 + uSunCol*2.2*pow(max(dot(rv, uSun), 0.0), 26.0))*nr.b;
       ${studio ? '' : 'ao *= texture2D(tNormal, mapUv(vW.xz)).b;'}
       glow += (c + 0.006)*(uHorizon*0.7 + uZenith*0.3)*(0.12 + 0.22*uNight)*ao;      // a little sky on the figure, so it reads against the light`;

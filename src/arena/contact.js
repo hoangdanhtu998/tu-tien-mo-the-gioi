@@ -1,54 +1,23 @@
 // Gameplay queries have their own fixed-clock pose. Local +z points forward.
 // Each row describes a bone capsule [ax,ay,az,bx,by,bz,r,joint].
-import {ARENA as A} from '../timing.js';
+import {ARENA as A, SPIRIT} from '../timing.js';
 import {intersects} from './rules.js';
 import {STYLES} from '../combat/styles.js';
 
 const rigs=[[],[],[]];
 const capsule=(id,a,b,r,j=0)=>rigs[id].push([...a,...b,r,j]);
-// Lục Thủ: six arm capsules follow the three visible shoulder pivots.
-capsule(0,[0,.54,0],[0,1.72,0],.48);
-capsule(0,[0,1.78,.12],[0,2.34,.24],.245);
-for(const s of [-1,1]){
-  const leg=s<0?1:2;
-  capsule(0,[s*.19,.76,-.03],[s*.247,.12,.18],.16,leg);
-  const pairs=[
-    [[.184,1.033,0],[.343,.549,.113],[.488,.145,.473],.19],
-    [[.45,1.575,-.13],[.94,1.461,-.24],[1.413,1.698,.029],.15],
-    [[.351,1.747,-.246],[.878,1.946,-.389],[1.069,2.39,-.022],.13]
-  ];
-  for(let row=0;row<3;row++){
-    const [root,elbow,hand,r]=pairs[row],joint=6+row*2+(s>0?1:0);
-    capsule(0,[root[0]*s,root[1],root[2]],[elbow[0]*s,elbow[1],elbow[2]],r,joint);
-    capsule(0,[elbow[0]*s,elbow[1],elbow[2]],[hand[0]*s,hand[1],hand[2]],r*.84,joint);
+// In metres, local +Z forward. The ornaments and solar disc are non-damaging.
+for(let i=0;i<3;i++){
+  const scale=i===0?1:.77;
+  const bone=(a,b,r,j)=>capsule(i,a.map(v=>v*scale),b.map(v=>v*scale),r*scale,j);
+  bone([0,.55,0],[0,1.49,0],.32,0);
+  bone([0,1.39,.08],[0,1.82,.07],.18,20);
+  for(const side of [-1,1]){
+    const j=side<0?21:22;
+    bone([side*.27,1.32,0],[side*.69,1.36,0],.16,j);
+    bone([side*.62,1.38,0],[side*[1.1,.88,1.4][i],[1.9,1.21,2.01][i],-.16],.1,j);
+    if(i!==2)bone([side*.59,1.19,.08],[side*.62,.56,.5],.11,j);
   }
-}
-// Xích Hạt: low abdomen, six articulated legs, offset pincers and a segmented tail.
-capsule(1,[0,.48,-.69],[0,.60,.61],.34);
-capsule(1,[0,.53,.47],[0,.62,.91],.16);
-for(const s of [-1,1])for(let row=0;row<3;row++){
-  const z=[.43,-.03,-.48][row],front=row===0,back=row===2,joint=12+row*2+(s>0?1:0);
-  const knee=[s*(front?.38:.40),.38,z+(front?.08:-.04)];
-  const toe=[s*(front?.57:.50),.105,z+(front?.37:-.34)];
-  capsule(1,[s*.25,.53,z],knee,.073,joint);capsule(1,knee,toe,.061,joint);
-}
-for(const s of [-1,1]){
-  const joint=s<0?3:4,reach=s<0?.91:1.12;
-  capsule(1,[s*.28,.61,.38],[s*.50,.56,reach-.07],s<0?.13:.085,joint);
-  capsule(1,[s*.50,.56,reach-.07],[s*(.55+(s<0?.10:-.10)),.67,reach+.25],.06,joint);
-  capsule(1,[s*.50,.56,reach-.07],[s*(.55+(s<0?-.09:.09)),.40,reach+.20],.05,joint);
-}
-const tail=[[0,.57,-.50],[0,.73,-.77],[0,1.02,-1.00],[0,1.31,-1.20],[0,1.48,-1.21],[0,1.72,-.72]];
-for(let i=0;i<tail.length-1;i++)capsule(1,tail[i],tail[i+1],.105-i*.012,5);
-// U Đăng: a compact spirit core, separated canopy ribs, and loose hanging silk.
-capsule(2,[0,.42,.02],[0,1.56,0],.205);
-for(let i=0;i<9;i++){
-  const a=i*2*Math.PI/9,j=Math.cos(a)>=0?3:4;
-  capsule(2,[.11*Math.cos(a),1.57,.11*Math.sin(a)],[.77*Math.cos(a),1.55,.77*Math.sin(a)],.085,j);
-}
-for(let i=0;i<6;i++){
-  const a=i*2*Math.PI/6+.21,r=.25+.12*(i%3),x=r*Math.cos(a),z=r*Math.sin(a),side=i%2?1:-1;
-  capsule(2,[x,1.38,z],[x+side*.11,.18,z+.14],.042,5);
 }
 const tau=2*Math.PI;
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -62,54 +31,18 @@ function point(p,o,v,j,m,a,t){
   const drive=m.wind?smooth(m.wind.hit-A.flinch*.55,m.wind.hit,f):0;
   const swing=m.wind?drive*1.72:1-smooth(m.swing,m.swing+A.strike,f);
   const attack=swing-prep*.72;
-  if(j===1||j===2){
-    const dir=j===1?1:-1,weight=1-smooth(.32,.96,y),travel=Math.asin(sat((sin(walk)+1)*.5)*2-1)*(1.7*A.stride/tau);
-    const lift=Math.max(0,cos(walk)*dir);
-    z+=travel*dir*weight*Math.min(1,speed*4);y+=lift*lift*Math.min(1,speed*2)*.131*weight;
-  }
-  if(m.index===0&&j>=6&&j<=11){
-    const arm=j-6,row=Math.floor(arm/2),side=arm%2<.5?-1:1;
-    const pivot=row===0?[side*.184,1.03,0]:row===1?[side*.45,1.575,-.13]:[side*.351,1.747,-.246];
-    let dx=x-pivot[0],dy=y-pivot[1],dz=z-pivot[2];
-    const angle=row===0?.055*step+attack*.40:row===1?.085*step-attack*.34:.075*step+attack*.54,cs=cos(angle),sn=sin(angle);
-    const rx=cs*dx-sn*dy,ry=sn*dx+cs*dy;dx=rx;dy=ry;
-    dz+=row===0?-.07*attack:row===1?.11*attack:-.17*attack;
-    dx+=side*sin(f*tau/A.sway+row*1.71+side*walk)*.028*(.25+m.speed*.49);
-    x=pivot[0]+dx;y=pivot[1]+dy;z=pivot[2]+dz;
-  }
-  if(m.index===1&&j>=12&&j<=17){
-    const leg=j-12,row=Math.floor(leg/2),side=leg%2<.5?-1:1,z0=[.43,-.03,-.48][row],phase=walk+row*2.07+(side>0?Math.PI:0);
-    const pivot=[side*.25,.53,z0],dx=x-pivot[0],dy=y-pivot[1],dz=z-pivot[2],angle=sin(phase)*.21*speed,cs=cos(angle),sn=sin(angle);
-    x=pivot[0]+dx;y=pivot[1]+cs*dy-sn*dz;z=pivot[2]+sn*dy+cs*dz;
-    const foot=1-smooth(.08,.44,y);z+=sin(phase)*.12*speed*foot;y+=Math.max(0,cos(phase))*Math.min(1,speed*2)*.078*foot;
-  }
-  if(j===3||j===4){
-    if(m.index===1){
-      const side=j===3?-1:1,reach=smooth(.23,.89,Math.abs(z));
-      const pinch=sin(f*tau/A.sway+side*.8)*.085-.11*attack;
-      x+=side*pinch*reach;z+=attack*.24*reach;y+=attack*.06*reach;
-    }else if(m.index===2){
-      const side=j===3?1:-1,pulse=sin(f*tau/A.wing+side*z*2),rim=smooth(.18,.75,Math.abs(x));
-      y+=rim*(.032*pulse-.035*attack);z+=side*.025*pulse*rim;
-    }
-  }
-  if(j===5){
-    if(m.index===1){
-      const tail=smooth(.55,1.85,-z);y+=tail*(.06*sin(f*tau/A.sway+z*2)+.48*attack);
-      z+=tail*.52*attack;x+=tail*.045*sin(f*tau/A.sway*1.7+z*3);
-    }else if(m.index===2){
-      const drape=1-smooth(.12,1.42,y);
-      x+=drape*(.075*sin(f*tau/A.sway+y*3.6+z*2)+.025*step);
-      z+=drape*.055*cos(f*tau/A.sway*.83+y*4.1);y+=drape*.018*sin(f*tau/A.breath+z*3);
-    }
+  y+=.065*sin(f*SPIRIT.hover);
+  if(j===20)y+=.043*sin(f*SPIRIT.hover-.8);
+  if(j===21||j===22){
+    const reach=smooth(.24,.99,Math.abs(x));
+    y+=reach*(.093*sin(f*SPIRIT.hover-Math.abs(x)*2)-.17*attack);
+    z+=reach*(.42*attack+.05*sin(f*SPIRIT.hover+y));
   }
   const flash=sat(1-(t-m.last)/A.flash),core=smooth(.28,1.35,v[o+1]);
   y*=1+.015*sin(f*tau/A.breath)-.046*Math.abs(step);
   y*=1-.078*flash;
   z+=core*(.12*attack-.093*flash*y-.048*Math.min(m.y,2.35)*y);
   x+=core*(.045*step+.033*attack);
-  if(m.index===1){y+=core*(.041*step*v[o+2]-.063*Math.abs(attack)*Math.max(0,v[o+2]));z+=core*.074*attack*smooth(.19,.92,v[o+2]);}
-  if(m.index===2)y+=.124*sin(f*tau/A.wing-.79)+.081;
   const sy=y*cos(m.tilt)-x*sin(m.tilt);
   x=x*cos(m.tilt)+y*sin(m.tilt);
   y=sy*cos(m.lean)-z*sin(m.lean);

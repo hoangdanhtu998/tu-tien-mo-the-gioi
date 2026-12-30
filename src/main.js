@@ -65,7 +65,7 @@ if (!walking) {                                              // scenery only: th
       rpg?.onTeleport(p.id, now);
     };
     const travel = (p) => teleportTo(p);
-    const act = () => { if (me.mover.state.seat) me.mover.stand(); else { const s = me.seatNear(); if (s) me.mover.sitOn(s); } };
+    const act = () => { if (mountSys.getMountId()!=='none') return; if (me.mover.state.seat) me.mover.stand(); else { const s = me.seatNear(); if (s) me.mover.sitOn(s); } };
     const keepPlace = () => { const s = me.mover.state, at = s.seat?.back ?? s; keep(sessionStorage, 'at', JSON.stringify({ x: at.x, z: at.z, face: at.face, t: now })); };
     const hud = makeHud({ travel, act, tier, mood: me.setMood, talk: () => { const f = me.body.face; f.talk(!f.talking); return f.talking; }, workshop: () => { keepPlace(); location.href = `./nhan-vat.html?p=${person}`; }, sects: () => { keepPlace(); location.href = `./mon-phai.html?p=${person}`; }, fpsOn: params.has('fps'), setTier(q) {
       if (q === tier) return; const u = new URL(location.href); keep(localStorage, 'quality', q); keepPlace();
@@ -138,9 +138,19 @@ if (!walking) {                                              // scenery only: th
       if (e.code === 'KeyC' || e.code === 'ControlLeft') { flyKeys.dn = false; syncClimb(); }
     });
 
+    addEventListener('blur',()=>{
+      flyKeys.up=flyKeys.dn=false;
+      syncClimb();
+    });
     const syncFlightState = (m) => {
       const flying = m.id !== 'none';
-      me.mover.setFlight({ active: flying, speedMult: m.speedMult || 1.0 });
+      if(flying && me.mover.state.seat)me.mover.stand();
+      const large = m.kind === 'thu-cuoi';
+      if (large !== !!me.follow.state.flight) me.follow.state.pitch = large ? .43 : .17;
+      me.follow.state.flight = large;
+      document.body.classList.toggle('sky-riding',large);
+      flyKeys.up=flyKeys.dn=false;
+      me.mover.setFlight({ active:flying, speedMult:m.speedMult || 1, climb:0, span:large?m.camReach*.47:0 });
       flightDock.style.display = flying ? 'flex' : 'none';
     };
     const applyMount = (id) => {
@@ -205,8 +215,26 @@ if (!walking) {                                              // scenery only: th
     mountBtn.onclick = () => { mountModal.hidden = !mountModal.hidden; if (!mountModal.hidden) renderMountModal(); };
     mountModal.onclick = (e) => { if (e.target === mountModal) mountModal.hidden = true; };
     document.body.append(mountModal);
+    const scenic = document.createElement('style');
+    scenic.textContent = 'body.scenic > :not(#view){visibility:hidden!important}';
+    document.head.append(scenic);
+    const scenicButton = document.createElement('button');
+    scenicButton.textContent = 'Ngắm cảnh (H)';
+    scenicButton.title = 'Nhấn H, Esc hoặc chạm hai lần để hiện lại giao diện';
+    top.append(scenicButton);
+    function scenery(on) {
+      document.body.classList.toggle('scenic',on);
+      if (on) mountModal.hidden = true;
+    }
+    scenicButton.onclick = () => scenery(true);
+    canvas.addEventListener('dblclick',()=>scenery(false));
+    canvas.addEventListener('pointerup',e=>{
+      if(e.pointerType==='touch' && document.body.classList.contains('scenic'))scenery(false);
+    });
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'KeyH' && !e.repeat) scenery(!document.body.classList.contains('scenic'));
+      if (e.code === 'Escape' || e.code === 'KeyV') scenery(false);
       if (e.code === 'KeyV') { mountModal.hidden = !mountModal.hidden; if (!mountModal.hidden) renderMountModal(); }
       if (e.code === 'Escape' && !mountModal.hidden) mountModal.hidden = true;
     });
@@ -220,16 +248,17 @@ if (!walking) {                                              // scenery only: th
     };
     applyWorldRealm(realmLevel);
 
-    let skyTimeOffset = 0;
+    let skyTimeOffset = 60;
     // Real Playable Xianxia RPG Gameplay Loop (HP/Linh Lực/Tu Vi, Collectibles, Meditation, Quests, Alchemy, Mini-Map, 3D Breakthrough!)
     rpg = makeGameRpg({
-      scene: world.scene,
+      scene: world.scene, walk: world.walk, low: tier==='low',
       personId: person,
       sectId: sect,
       getRealm: () => realmLevel,
       setRealm: (lvl) => applyWorldRealm(lvl),
       isMeditating: () => !!me.mover.state.seat,
       toggleMeditate: () => {
+        if(mountSys.getMountId()!=='none'){hud.say('Hãy đáp xuống và thu hồi thú cưỡi trước khi tọa thiền', now);return;}
         const st = me.mover.state;
         if (st.seat) { me.mover.stand(); hud.say('✦ Kết thúc tọa thiền', now); }
         else {
@@ -346,11 +375,17 @@ if (!walking) {                                              // scenery only: th
       if (effects.length >= pass.maxCasts) effects.shift().dispose();
       effects.push(fxFor(id, move));
     }
-    const launch = fired => { for (const move of fired) spawn(sect, move); };
+    const launch = fired => {
+      for (const move of fired) {
+        if (mountSys.getMountId()==='none') rpg?.attack(RULES[move.vfx],feet,me.mover.state.face,now);
+        spawn(sect,move);
+      }
+    };
     makeSpellPreview({ sect, spawn, weather: params.get('weather'), chooseWeather: world.setWeather, closeTravel: () => hud.menu(false) });
 
     // Sleek Clickable J K L U I O Combo Dock at bottom-center (positioned above contextual sit/meditate button!)
     const comboDock = document.createElement('div');
+    comboDock.className='world-combos';
     comboDock.style.cssText = 'position:fixed;left:50%;bottom:max(66px,calc(env(safe-area-inset-bottom) + 54px));transform:translateX(-50%);display:flex;gap:6px;z-index:16;pointer-events:auto';
     for (const [k, lbl] of [['J', 'Đánh'], ['K', 'Trọng'], ['L', 'Kỹ'], ['U', 'Hất'], ['I', 'Lướt'], ['O', 'Kết']]) {
       const b = document.createElement('button');
@@ -368,7 +403,7 @@ if (!walking) {                                              // scenery only: th
       me.body.uniforms.uDrench.value.z = t;
       trungKy.update(t, me.mover.state.v > 0.25);
       weaponFx.update(t);
-      mountSys.update(t, at.x, me.mover.state.y, at.z, me.mover.state.face, me.mover.state.flyPitch, me.mover.state.turnRate);
+      mountSys.update(t, at.x, at.groundY, at.z, at.face, at.pitch, at.turn);
       if (mountSys.getMountId() !== 'none') flyAltEl.textContent = `☁ Độ cao: ${Math.round(me.mover.state.flyAlt + mountSys.getLift())}m`;
       spectacle.update(t, me.body.world, effects.length > 0);
       rpg?.update(t, at.x, at.y, at.z, me.mover.state.face);

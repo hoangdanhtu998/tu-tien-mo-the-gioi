@@ -1,6 +1,7 @@
 // Real Xianxia Cultivation, Gathering, Alchemy (Luyện Đan), Bát Quái Mini-Map,
 // Pentatonic Chime Audio, Floating +Tu Vi Popups & 3D Breakthrough Progression Loop.
 // Deterministic single time `t`; persists progress in localStorage (`rpg_*`).
+import { makeWardens } from './wardens.js';
 import * as THREE from 'three';
 import { getSites, riverX } from './terrain-height.js';
 import { CULTIVATION_REALMS } from '../data/cultivation.js';
@@ -47,7 +48,7 @@ function playChime(notes = [523.25, 659.25, 783.99], vol = 0.08, dur = 0.45) {
   } catch { /* audio blocked */ }
 }
 
-export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate, isMeditating, onBreakthroughFx, onCycleSky, say }) {
+export function makeGameRpg({ scene, walk, low, personId, sectId, setRealm, toggleMeditate, isMeditating, onBreakthroughFx, onCycleSky, say }) {
   const padsList = getSites().pads;
   const pads = Object.fromEntries(padsList.map((p) => [p.id, p]));
   const loadNum = (k, def) => { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) ? v : def; } catch { return def; } };
@@ -159,6 +160,32 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
   // --- 2. Xianxia RPG HUD + Bát Quái Mini-Map + Floating Popups + Đan Lô Modal ---
   const style = document.createElement('style');
   style.textContent = `
+    @media(max-width:1060px), (max-height:585px){
+      body .hud .top { gap:3px; top:6px; left:7px; }
+      body .hud .top button { min-height:26px; padding:4px 7px; font-size:11px; }
+      body .rpg-card { left:7px; bottom:7px; width:204px; padding:6px; }
+      body .rpg-card button { padding:4px 5px; font-size:10px; }
+      body .rpg-quest { display:none; }
+      body .rpg-banner { top:10px; max-width:46vw; }
+      body .rpg-banner h3 { font-size:14px; }
+      body .rpg-banner p { font-size:10px; }
+      .world-combos button span { display:none; }
+      body .world-combos { gap:3px!important; }
+      body .world-combos button { min-width:34px; }
+      body #warden { top:20%!important; font-size:11px!important; }
+    }
+    @media(max-width:690px){
+      body .world-combos { bottom:8px!important; }
+      body .rpg-card { bottom:52px; }
+      body .rpg-banner { display:none; }
+      body #warden { top:8px!important; left:auto!important; right:6px; transform:none!important; white-space:normal!important; max-width:44vw; }
+    }
+    @media(max-height:410px){
+      body .hud .top { flex-flow:row wrap; max-width:66vw; }
+      body .rpg-head,body .rpg-mats,body .rpg-banner { display:none; }
+      body .rpg-card { bottom:6px; }
+      body .world-combos { left:63%!important; bottom:10px!important; }
+    }
     .rpg-card { position:fixed; left:14px; bottom:max(14px,env(safe-area-inset-bottom)); z-index:16; width:284px;
       background:rgba(13,18,27,.86); border:1px solid rgba(226,201,143,.45); border-radius:8px; padding:10px 12px;
       color:#f1ece0; font:12.5px/1.35 system-ui,"Segoe UI",sans-serif; backdrop-filter:blur(8px); box-shadow:0 8px 26px rgba(0,0,0,.45); }
@@ -191,6 +218,8 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
     .rpg-quest .qt { font-weight:700; color:#fff; font-size:13.5px; }
     .rpg-quest .qd { color:#bcc6d6; font-size:12px; margin:2px 0 6px; }
     .rpg-quest .qp { display:flex; justify-content:space-between; font-size:11.5px; color:#8ef0d2; font-weight:600; }
+    .sky-riding .rpg-keys-hint,.sky-riding .rpg-quest { display:none; }
+    @media(max-width:1280px){.rpg-keys-hint { display:none; }}
     .rpg-keys-hint { position:fixed; right:14px; bottom:max(60px,calc(env(safe-area-inset-bottom) + 46px)); z-index:15;
       background:rgba(13,18,27,.68); border:1px solid rgba(226,201,143,.25); border-radius:6px; padding:5px 10px;
       color:#cfd7e3; font:11px/1.4 system-ui,sans-serif; pointer-events:none; }
@@ -470,6 +499,13 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
     }
   }
 
+  const wardens=makeWardens({scene,pads,walk,low,st,notify:showToast,win(m){
+    const xp=m.index===0?120:50;
+    st.tuVi+=xp;st.stones++;
+    save('rpg_tuVi',Math.floor(st.tuVi));save('rpg_stones',st.stones);
+    showToast('Hạ '+m.name+' · +'+xp+' Tu Vi · +1 Linh Thạch');
+    renderUI();
+  }});
   function drawMinimap(px, pz, face) {
     const W = 132, R = 64, cx = 66, cy = 66, scale = 0.28; // ~220m radius visible
     mmCtx.clearRect(0, 0, W, W);
@@ -500,6 +536,12 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
       mmCtx.beginPath(); mmCtx.arc(sx, sy, 3.2, 0, Math.PI * 2); mmCtx.fill();
     }
 
+    for(const m of wardens.mobs){
+      const dx=(m.x-px)*scale,dz=(m.z-pz)*scale;
+      if(!m.hp||Math.hypot(dx,dz)>R-6)continue;
+      mmCtx.fillStyle='#ff7562';
+      mmCtx.fillRect(cx+dx-2,cy+dz-2,4,4);
+    }
     // Collectible herbs (gold) & stones (jade)
     for (const o of orbs) {
       if (!o.g.visible) continue;
@@ -546,6 +588,7 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
   modal.querySelector('#rpg-mclose').onclick = () => { modal.hidden = true; };
   modal.onclick = (e) => { if (e.target === modal) modal.hidden = true; };
   modal.querySelector('#rpg-reset').onclick = () => {
+    wardens.reset();
     st.realm = 0; st.tuVi = 0; st.herbs = 1; st.stones = 1; st.qIdx = 0; st.qProg = 0;
     for (const r of PILL_RECIPES) { st.pills[r.id] = 0; save(`rpg_pill_${r.id}`, 0); }
     save('rpg_realm', 0); save('rpg_tuVi', 0); save('rpg_herbs', 1); save('rpg_stones', 1); save('rpg_qIdx', 0); save('rpg_qProg', 0);
@@ -585,6 +628,7 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
   renderUI();
 
   return {
+    attack:wardens.cast,
     onCast(dmg, t) {
       const cost = 6 + (dmg || 1) * 3;
       st.mp = Math.max(0, st.mp - cost);
@@ -602,12 +646,14 @@ export function makeGameRpg({ scene, personId, sectId, setRealm, toggleMeditate,
       renderUI();
     },
     onTeleport(placeId) {
+      wardens.reset();
       if (placeId) { lastZoneId = ''; showLandmarkBanner(placeId); }
       renderUI();
     },
     update(t, px, py, pz, face = 0) {
       const dt = st.lastT < 0 ? 0 : Math.min(0.2, Math.max(0, t - st.lastT));
       st.lastT = t;
+      wardens.update(t,px,py,pz);
 
       // Auto-trigger Landmark Arrival Banner when walking into a new zone
       for (const [id, p] of Object.entries(pads)) {

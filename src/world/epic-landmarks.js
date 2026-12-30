@@ -639,7 +639,8 @@ export function makeEpicLandmarks(low = false) {
       void main() {
         vUv = uv;
         vec3 p = position;
-        p.z += sin(uv.y * 3.14159) * 1.8;
+        p.z += sin(uv.y * 3.14159) * 1.8 + .32*sin(uv.x*18.);
+          p.x *= 1.0 + .26*pow(1.-uv.y,3.);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vDist = length(mv.xyz);
         gl_Position = projectionMatrix * mv;
@@ -656,17 +657,23 @@ export function makeEpicLandmarks(low = false) {
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
       }
       void main() {
-        float edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-        float topFade = smoothstep(1.0, 0.82, vUv.y);
+        float edge = smoothstep(0.0, 0.22, vUv.x) * (1.0-smoothstep(.78,1.,vUv.x));
+        float topFade = 1.-smoothstep(.82,1.,vUv.y);
         float botFade = smoothstep(0.0, 0.14, vUv.y);
         float s1 = vn(vec2(vUv.x * 14.0, vUv.y * 6.5 + uTime * 2.1));
         float s2 = vn(vec2(vUv.x * 30.0 + 3.1, vUv.y * 12.0 + uTime * 3.4));
-        float foam = smoothstep(0.28, 0.82, s1 * 0.6 + s2 * 0.55);
+        float fall = 1.-vUv.y;
+        float stream = vUv.x + .016*(s1-.5) + .013*fall*sin(31.*vUv.x);
+        float ribbon = vn(vec2(stream*57.,sqrt(fall+.08)*9.-uTime*2.8));
+        float lace = smoothstep(.37,.86,ribbon*.65+s2*.35);
+        float spray = smoothstep(.68,.94,fall);
+        float foam = smoothstep(.28,.84,s1*.34+s2*.26+lace*.51+spray*.34);
         vec3 col = mix(vec3(0.58, 0.78, 0.84), vec3(0.96, 0.98, 1.0), foam);
         col *= mix(vec3(1.0, 0.97, 0.92), vec3(0.42, 0.54, 0.72), clamp(uNight, 0.0, 1.0));
         float fogK = 1.0 - exp(-vDist * max(uHaze, 0.00014) * 1.15);
         col = mix(col, uHorizon, clamp(fogK * 0.72, 0.0, 0.82));
-        float alpha = edge * topFade * botFade * clamp(0.32 + foam * 0.52, 0.0, 0.84);
+        col += uSunCol*.07*lace*(1.-uNight)*(1.-fogK);
+        float alpha = edge*topFade*botFade*clamp(.15+foam*.58+spray*.22,0.,.87);
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(col, alpha);
       }`,
@@ -701,7 +708,7 @@ export function makeEpicLandmarks(low = false) {
     g.add(fall);
     for (let i = 0; i < (low ? 2 : 4); i++) {
       const plume = new THREE.Mesh(new THREE.PlaneGeometry(width * 2.8, width * 1.45), mistPlumeMat);
-      plume.position.set((i - 1.5) * width * 0.35, width * 0.30, 1.6 + i * 0.45);
+      plume.position.set((i - (low ? .5 : 1.5)) * width * 0.35, width * 0.30, 1.6 + i * 0.45);
       g.add(plume);
     }
     root.add(g);
