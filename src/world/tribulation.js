@@ -152,46 +152,112 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
   teleShrink.rotation.x = -Math.PI * 0.5; teleShrink.position.y = 0.18;
   root.add(teleOuter, teleShrink);
 
-  // 3. Jagged 3D Lightning Bolt + Core Plasma Pillar
+  // 3. Jagged 3D Multi-Branch Lightning Bolts + GLSL Plasma Core Pillar
   const boltGroup = new THREE.Group();
   boltGroup.visible = false;
   const boltLineMat = new THREE.LineBasicMaterial({ color: '#fff4cc', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
   let boltLines = new THREE.LineSegments(buildBoltSegments(24, 1.5, 1), boltLineMat);
-  const boltCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.32, 24, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffe49c', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-  );
+  const uBoltCol = { value: new THREE.Color('#ffe49c') };
+  const uBoltAlpha = { value: 0.9 };
+  const boltCoreMat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uCol: uBoltCol, uAlpha: uBoltAlpha },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform float uTime, uAlpha;
+      uniform vec3 uCol;
+      varying vec2 vUv;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y);
+      }
+      void main(){
+        float twist = vUv.x * 6.0 + vUv.y * 5.0 - uTime * 22.0;
+        float arc = vn(vec2(twist, vUv.y * 12.0 + uTime * 18.0));
+        float core = exp(-pow((abs(vUv.x - 0.5) * 2.0), 1.4) * 2.2);
+        float ribbon = smoothstep(0.32, 0.85, arc);
+        float vFade = smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+        float flicker = 0.82 + 0.36 * sin(uTime * 55.0 + vUv.y * 14.0);
+        vec3 col = mix(uCol * 1.6, vec3(1.0, 0.99, 0.94) * 2.6, clamp(core * 0.8 + ribbon * 0.4, 0.0, 1.0));
+        float a = (core * 0.65 + ribbon * 0.55) * vFade * flicker * uAlpha;
+        if(a < 0.015) discard;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+      }`,
+  });
+  const boltCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.58, 24, 14, 1, true), boltCoreMat);
   boltCore.position.y = 12;
   const shockRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.4, 1.1, 32),
-    new THREE.MeshBasicMaterial({ color: '#ffe69c', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.RingGeometry(0.35, 1.35, 42),
+    new THREE.MeshBasicMaterial({ color: '#ffe69c', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   );
   shockRing.rotation.x = -Math.PI * 0.5; shockRing.position.y = 0.22;
   boltGroup.add(boltLines, boltCore, shockRing);
   root.add(boltGroup);
 
-  // 4. 3D Golden Bagua Hex-Shield Dome (erupts when Player Parries [G]!)
+  // 4. 3D Golden Bagua Hex-Honeycomb Fresnel Parry Dome (erupts when Player Parries [G]!)
   const shieldGrp = new THREE.Group();
   shieldGrp.visible = false;
   const shieldRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.65, 0.08, 8, 6),
-    new THREE.MeshBasicMaterial({ color: '#ffe28c', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.TorusGeometry(1.75, 0.075, 8, 24),
+    new THREE.MeshBasicMaterial({ color: '#ffe89c', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   shieldRing.rotation.x = Math.PI * 0.5; shieldRing.position.y = 1.4;
+  const shieldDomeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec3 vN, vV; varying vec2 vUv;
+      void main(){
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vN, vV; varying vec2 vUv;
+      void main(){
+        float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.1);
+        vec2 g = vec2(vUv.x * 18.0 + uTime * 0.8, vUv.y * 9.0);
+        float hex = smoothstep(0.76, 0.94, max(abs(sin(g.x * 3.14159)), abs(sin((g.y + 0.5 * floor(g.x)) * 3.14159))));
+        float sweep = exp(-pow((vUv.y - fract(uTime * 1.4)) * 6.0, 2.0));
+        vec3 col = mix(vec3(0.95, 0.72, 0.24), vec3(1.0, 0.96, 0.78), clamp(fres + sweep * 0.6, 0.0, 1.0));
+        float a = clamp((fres * 0.78 + hex * 0.34 + sweep * 0.32) * smoothstep(0.0, 0.14, vUv.y), 0.0, 0.92);
+        if(a < 0.02) discard;
+        gl_FragColor = vec4(col * 1.65, a);
+      }`,
+  });
   const shieldDome = new THREE.Mesh(
-    new THREE.SphereGeometry(1.85, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.65),
-    new THREE.MeshBasicMaterial({ color: '#ffd468', transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.SphereGeometry(1.92, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.68),
+    shieldDomeMat
   );
-  shieldDome.position.y = 0.45;
+  shieldDome.position.y = 0.42;
   shieldGrp.add(shieldRing, shieldDome);
   root.add(shieldGrp);
 
-  // 5. Ascension Golden Pillar of Light (plays on Victory!)
-  const ascPillar = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.8, 3.2, 32, 18, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffdf88', transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-  );
-  ascPillar.position.y = 16;
+  // 5. Ascension Golden Pillar of Light (GLSL Spiraling Silk Ribbons + Rising Golden Motes on Victory!)
+  const uAscAlpha = { value: 0 };
+  const ascMat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uAlpha: uAscAlpha },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform float uTime, uAlpha;
+      varying vec2 vUv;
+      void main(){
+        float s1 = pow(0.5 + 0.5 * sin(vUv.x * 18.85 + vUv.y * 10.0 - uTime * 6.5), 3.0);
+        float s2 = pow(0.5 + 0.5 * sin(vUv.x * 12.56 - vUv.y * 14.0 - uTime * 4.5), 3.0);
+        float vFade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+        vec3 col = mix(vec3(0.95, 0.72, 0.22), vec3(1.0, 0.97, 0.84), clamp(s1 * 0.7 + s2 * 0.5, 0.0, 1.0));
+        float a = (0.24 + s1 * 0.52 + s2 * 0.36) * vFade * uAlpha;
+        if(a < 0.01) discard;
+        gl_FragColor = vec4(col * 1.85, clamp(a, 0.0, 0.92));
+      }`,
+  });
+  const ascPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 3.4, 34, 24, 1, true), ascMat);
+  ascPillar.position.y = 17;
   ascPillar.visible = false;
   root.add(ascPillar);
 
@@ -330,7 +396,7 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
       root.position.set(px, py, pz);
       st.phaseT += dt;
       ascPillar.rotation.y = t * 1.2;
-      ascPillar.material.opacity = Math.max(0, 0.45 * (1 - st.phaseT / 2.6));
+      uAscAlpha.value = Math.max(0, 1.0 - st.phaseT / 2.6);
       if (st.phaseT >= 2.6) {
         st.phase = 'idle';
         ascPillar.visible = false;
@@ -388,7 +454,7 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
         if (parried) {
           st.parryCount += 1;
           boltLineMat.color.set('#ffe07a');
-          boltCore.material.color.set('#ffd25a');
+          uBoltCol.value.set('#ffd25a');
           playParryClang();
           playThunder(false);
           screenFlash('#ffe8a0', 0.42);
@@ -396,7 +462,7 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
           onToast?.(`✦ NGHỊCH THIÊN PHẢN LÔI ×${st.parryCount}! (0 sát thương · +18% Linh Lực)`);
         } else {
           boltLineMat.color.set('#e8f2ff');
-          boltCore.material.color.set('#d0e4ff');
+          uBoltCol.value.set('#b8d4ff');
           playThunder(true);
           screenFlash('#c83428', 0.46);
           const rawPct = (0.36 + st.wave * 0.05) * (1 - st.comboMitigation) / Math.max(1, st.hpShieldMult);
@@ -410,10 +476,10 @@ export function makeTribulation({ scene, onToast, onDamage, onHeal, onVictory, o
       }
     } else if (st.phase === 'strike') {
       const k = Math.min(1, st.phaseT / 0.72);
-      boltCore.material.opacity = (1 - k) * 0.82;
+      uBoltAlpha.value = (1 - k) * 0.95;
       boltLineMat.opacity = (1 - k) * 0.96;
-      shockRing.scale.setScalar(1 + k * 5.2);
-      shockRing.material.opacity = (1 - k) * 0.85;
+      shockRing.scale.setScalar(1 + k * 6.0);
+      shockRing.material.opacity = (1 - k) * 0.92;
       if (st.phaseT >= 0.75) {
         boltGroup.visible = false;
         if (st.wave >= st.totalWaves) {

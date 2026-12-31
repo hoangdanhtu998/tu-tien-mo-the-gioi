@@ -311,28 +311,43 @@ if (!walking) {                                              // scenery only: th
           attribute vec3 aSeed;
           uniform float uTime;
           uniform vec3 uCenter;
-          varying float vTw;
+          varying float vTw, vKind, vRot;
           void main() {
+            vKind = step(0.54, aSeed.y); // 0 = twinkling 4-point spirit crystal, 1 = drifting peach blossom petal
             float ang = aSeed.x * 6.2831853 + uTime * (0.04 + aSeed.z * 0.05);
-            float rad = 1.6 + aSeed.y * 13.5;
-            float px = uCenter.x + cos(ang) * rad + sin(uTime * 0.6 + aSeed.x * 18.0) * 0.55;
-            float pz = uCenter.z + sin(ang) * rad + cos(uTime * 0.5 + aSeed.y * 18.0) * 0.55;
-            float py = uCenter.y + 0.35 + mod(aSeed.z * 4.8 + uTime * (aSeed.y > 0.45 ? 0.16 : -0.14), 4.8);
-            vTw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (2.6 + aSeed.y * 3.8) + aSeed.x * 31.4), 2.0);
+            float rad = 1.6 + aSeed.y * 14.5;
+            float sway = sin(uTime * (0.7 + aSeed.z * 0.6) + aSeed.x * 18.0) * (0.55 + vKind * 0.65);
+            float px = uCenter.x + cos(ang) * rad + sway;
+            float pz = uCenter.z + sin(ang) * rad + cos(uTime * 0.5 + aSeed.y * 18.0) * (0.55 + vKind * 0.5);
+            float fallSpeed = vKind > 0.5 ? -0.34 : (aSeed.y > 0.25 ? 0.18 : -0.14);
+            float py = uCenter.y + 0.35 + mod(aSeed.z * 5.8 + uTime * fallSpeed, 5.8);
+            vTw = 0.28 + 0.72 * pow(0.5 + 0.5 * sin(uTime * (2.6 + aSeed.y * 3.8) + aSeed.x * 31.4), 2.0);
+            vRot = uTime * (1.4 + aSeed.x * 2.2) + aSeed.z * 6.28;
             vec4 mv = modelViewMatrix * vec4(px, py, pz, 1.0);
             gl_Position = projectionMatrix * mv;
-            gl_PointSize = clamp((16.0 + aSeed.y * 14.0) * (6.5 / max(1.5, -mv.z)), 4.0, 34.0);
+            gl_PointSize = clamp((17.0 + aSeed.y * 16.0) * (6.8 / max(1.5, -mv.z)), 4.5, 36.0);
           }`,
         fragmentShader: `
           uniform vec3 uCol;
-          varying float vTw;
+          varying float vTw, vKind, vRot;
           void main() {
             vec2 q = gl_PointCoord - 0.5;
+            if (vKind > 0.5) {
+              // Delicate fluttering peach-blossom / golden spirit petal
+              float c = cos(vRot), s = sin(vRot);
+              vec2 p = mat2(c, -s, s, c) * q * vec2(1.4, 2.3);
+              float d = length(p);
+              if (d > 0.48) discard;
+              float edge = smoothstep(0.48, 0.16, d);
+              vec3 petalCol = mix(vec3(0.98, 0.72, 0.76), vec3(1.0, 0.94, 0.84), smoothstep(-0.25, 0.32, p.y));
+              gl_FragColor = vec4(petalCol, edge * 0.62);
+              return;
+            }
             float r = length(q) * 2.0;
             if (r > 1.0) discard;
             float core = exp(-r * r * 14.0);
             float rays = exp(-abs(q.x) * 22.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 22.0) * exp(-abs(q.x) * 5.0);
-            float a = (core * 1.15 + rays * 0.9 + pow(max(0.0, 1.0 - r), 2.5) * 0.4) * vTw;
+            float a = (core * 1.15 + rays * 0.95 + pow(max(0.0, 1.0 - r), 2.5) * 0.42) * vTw;
             vec3 col = mix(uCol, vec3(1.0, 0.98, 0.92), clamp(core * 0.8 + rays * 0.4, 0.0, 1.0));
             gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
           }`,

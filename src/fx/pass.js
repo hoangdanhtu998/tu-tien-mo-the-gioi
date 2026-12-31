@@ -51,6 +51,13 @@ void main(){
   }
   vec2 uv0=clamp(refractUV,vec2(0.),vec2(1.));
   vec3 bg=texture2D(world,uv0).rgb;
+  // Impact Radial Chromatic Aberration on heavy martial strikes & thunder hits (blockbuster tactile punch!)
+  float ca=(shock*0.0042 + mass*0.0065)*uCinema;
+  if(ca>0.0002){
+    vec2 dir=normalize(p+vec2(1e-4))*ca;
+    bg.r=texture2D(world,clamp(uv0+dir,vec2(0.),vec2(1.))).r;
+    bg.b=texture2D(world,clamp(uv0-dir,vec2(0.),vec2(1.))).b;
+  }
   // Blockbuster Cinema Pass (Medium/High only — zero cost on No-GPU mode):
   // 1. Contrast-Adaptive Sharpening (CAS) for razor-crisp stone, bronze, foliage & distant peaks
   if(uCinema>0.5){
@@ -74,8 +81,8 @@ void main(){
         rays+=skyMask*decay;
         decay*=0.84;
       }
-      float sunProx=exp(-length((uv0-uSunUV)*vec2(aspect,1.0))*1.65);
-      bg+=uSunTint*(rays*0.036*sunProx*uSunVis);
+      float sunProx=exp(-length((uv0-uSunUV)*vec2(aspect,1.0))*1.55);
+      bg+=uSunTint*(rays*0.048*sunProx*uSunVis);
     }
   }
   vec3 glow=vec3(0.);
