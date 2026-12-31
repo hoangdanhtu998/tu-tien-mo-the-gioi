@@ -192,6 +192,8 @@ function buildUniquePlantMesh(plantId, mats) {
 // Build 6 delicate, properly-scaled world-lit Spirit Creatures (no giant floating cyan wing blobs!)
 function buildCreatureMesh(c, mats) {
   const g = new THREE.Group();
+  // Real Blender-sculpted spirit creature (wingL/wingR nodes are flapped in update()).
+  loadPlantGlb('./models/' + c.id + '.glb', g); return g;
   const mat = makeWorldLitMat(c.color, '#d8d4c4', { crack: 0.15, bumpAmp: 0.28, side: THREE.DoubleSide });
   if (c.id === 'linh-diep' || c.id === 'thanh-loan') {
     const s = c.id === 'thanh-loan' ? 0.58 : 0.34;
