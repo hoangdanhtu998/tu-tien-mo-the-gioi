@@ -130,6 +130,7 @@ function buildUniquePlantMesh(plantId, mats) {
   const g = new THREE.Group();
 
   if (plantId === 'thanh-linh') {
+    loadPlantGlb('./models/thanh-linh-thao.glb', g); return g;
     // 1. Thanh Linh Thảo: Graceful arching bamboo-jade blades (muted natural emerald + tiny warm dewdrop)
     for (let k = 0; k < 11; k++) {
       const a = (k / 11) * Math.PI * 2 + (k % 2) * 0.25;
@@ -150,6 +151,7 @@ function buildUniquePlantMesh(plantId, mats) {
     // 3. Băng Tâm Liên: Real Blender-sculpted wet slate dish + 16 frost-celadon lotus petals!
     loadPlantGlb('./models/bang-tam-lien.glb', g);
   } else if (plantId === 'chu-qua') {
+    loadPlantGlb('./models/chu-qua.glb', g); return g;
     // 4. Chu Quả: Gnarled aged-bark bonsai tree with hand-painted autumn-cinnabar leaf cards & deep ruby fruits!
     const trunk = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.14, 0.44, 0.07),
