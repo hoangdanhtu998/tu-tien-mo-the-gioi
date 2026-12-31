@@ -43,8 +43,8 @@ export function makeMaps(S) {
   const H = new Float32Array((S + 2) * (S + 2)), cell = MAP_HALF * 2 / S, W = S + 2;
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = heightAt(-MAP_HALF + (i - 0.5) * cell, -MAP_HALF + (j - 0.5) * cell);
 
-  // Horizon angle toward 8 compass directions: big-scale sun shadow and sky openness.
-  const D = 256, hor = new Float32Array(D * D * 8), dc = MAP_HALF * 2 / D;
+  // Horizon angle toward 8 compass directions: scales with map tier so potato/low boots ~7x faster (medium/high 100% unchanged).
+  const D = S <= 256 ? 96 : S <= 512 ? 160 : 256, hor = new Float32Array(D * D * 8), dc = MAP_HALF * 2 / D;
   const sample = (x, z) => {
     const u = clamp((x + MAP_HALF) / cell, 0, S), v = clamp((z + MAP_HALF) / cell, 0, S);
     return H[(v + 0.5 | 0) * W + (u + 0.5 | 0)];
@@ -77,8 +77,8 @@ export function makeMaps(S) {
     hf[j * S + i] = THREE.DataUtils.toHalfFloat(H[k]);
   }
 
-  // R lane, G field kind, B field water, A field shape
-  const L = 1024, lm = new Uint8Array(L * L * 4), lc = LOCAL_HALF * 2 / L;
+  // R lane, G field kind, B field water, A field shape (scales with tier: 16x faster on potato, medium/high stays 1024).
+  const L = S <= 256 ? 256 : S <= 512 ? 512 : 1024, lm = new Uint8Array(L * L * 4), lc = LOCAL_HALF * 2 / L;
   for (let j = 0; j < L; j++) for (let i = 0; i < L; i++) {
     const x = -LOCAL_HALF + (i + 0.5) * lc, z = -LOCAL_HALF + (j + 0.5) * lc, p = (j * L + i) * 4, lane = laneDist(x, z);
     lm[p] = 255 * smooth(0.9, -0.5, lane + noise(x * 0.22, z * 0.22) * 0.5);

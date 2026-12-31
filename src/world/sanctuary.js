@@ -8,6 +8,12 @@ import { litMaterial } from './air.js';
 const gltfLoader = new GLTFLoader();
 const plantGlbCache = {};
 const plantGlbPending = {};
+const isPotatoMode = () => {
+  try {
+    const q = new URLSearchParams(location.search).get('q') || localStorage.getItem('quality');
+    return q === 'potato';
+  } catch { return false; }
+};
 function loadPlantGlb(url, holder) {
   if (plantGlbCache[url]) {
     holder.add(plantGlbCache[url].clone(true));
@@ -20,10 +26,23 @@ function loadPlantGlb(url, holder) {
   plantGlbPending[url] = [holder];
   gltfLoader.load(url, (gltf) => {
     const m = gltf.scene;
+    const potato = isPotatoMode();
     m.traverse((o) => {
-      if (o.isMesh && o.material) {
-        o.castShadow = true; o.receiveShadow = true;
-        if (typeof o.material.metalness === 'number') o.material.metalness = Math.min(o.material.metalness, 0.38);
+      if (!o.isMesh || !o.material) return;
+      o.castShadow = !potato;
+      o.receiveShadow = !potato;
+      if (potato && o.material.isMeshStandardMaterial) {
+        const prev = o.material;
+        o.material = new THREE.MeshLambertMaterial({
+          color: prev.color, map: prev.map || null,
+          emissive: prev.emissive || new THREE.Color(0x000000),
+          emissiveIntensity: prev.emissiveIntensity ?? 1,
+          vertexColors: !!prev.vertexColors, side: prev.side,
+          transparent: prev.transparent, opacity: prev.opacity,
+        });
+        prev.dispose();
+      } else if (typeof o.material.metalness === 'number') {
+        o.material.metalness = Math.min(o.material.metalness, 0.38);
       }
     });
     plantGlbCache[url] = m;

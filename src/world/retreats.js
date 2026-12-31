@@ -5,16 +5,42 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { litMaterial } from './air.js';
 
 const gltfLoader = new GLTFLoader();
+const isPotatoMode = () => {
+  try {
+    const q = new URLSearchParams(location.search).get('q') || localStorage.getItem('quality');
+    return q === 'potato';
+  } catch { return false; }
+};
+function optimizeGlbForTier(model) {
+  const potato = isPotatoMode();
+  model.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    o.castShadow = !potato;
+    o.receiveShadow = !potato;
+    if (potato && o.material.isMeshStandardMaterial) {
+      // On No-GPU/potato mode, downgrade expensive PBR normal/roughness shader to fast Lambert while keeping colors & map!
+      const m = o.material;
+      const lam = new THREE.MeshLambertMaterial({
+        color: m.color,
+        map: m.map || null,
+        emissive: m.emissive || new THREE.Color(0x000000),
+        emissiveIntensity: m.emissiveIntensity ?? 1,
+        vertexColors: !!m.vertexColors,
+        side: m.side,
+        transparent: m.transparent,
+        opacity: m.opacity,
+      });
+      o.material = lam;
+      m.dispose();
+    } else if (typeof o.material.metalness === 'number') {
+      o.material.metalness = Math.min(o.material.metalness, 0.44);
+    }
+  });
+}
 function loadGlbInto(url, parent, onLoaded) {
   gltfLoader.load(url, (gltf) => {
     const model = gltf.scene;
-    model.traverse((o) => {
-      if (o.isMesh && o.material) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-        if (typeof o.material.metalness === 'number') o.material.metalness = Math.min(o.material.metalness, 0.44);
-      }
-    });
+    optimizeGlbForTier(model);
     parent.add(model);
     onLoaded?.(model);
   }, undefined, () => { /* keep fallback if offline */ });
@@ -524,6 +550,7 @@ export function makeRetreats({ scene, pads, onToast }) {
       altarGrp.rotation.y = Math.PI * 0.5;
       loadGlbInto('./models/dong-phu-altar.glb', altarGrp);
       fxGrp.add(altarGrp);
+      refs.altar = altarGrp;
     }
 
     // --------------------------------------------------------------------------
@@ -536,6 +563,7 @@ export function makeRetreats({ scene, pads, onToast }) {
       stallGrp.rotation.y = -0.62;
       loadGlbInto('./models/thuong-hoi-stall.glb', stallGrp);
       fxGrp.add(stallGrp);
+      refs.stall = stallGrp;
     }
 
     scene.add(fxGrp);
@@ -651,6 +679,8 @@ export function makeRetreats({ scene, pads, onToast }) {
     }
 
     const nearCave = nearPad(pads?.cave);
+    if (refs.altar) refs.altar.visible = nearCave;
+    if (refs.stall) refs.stall.visible = nearPad(pads?.square);
     if (refs.hoPhu) {
       const lv = lvOf('ho-phu-tran');
       const vis = nearCave && lv > 0;

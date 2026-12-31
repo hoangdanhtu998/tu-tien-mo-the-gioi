@@ -1,10 +1,10 @@
 export const TIERS = {
   // Ultra-lightweight mode for laptops/PCs WITHOUT a dedicated GPU (Intel HD/UHD, SwiftShader, llvmpipe, low-end mobile)
   potato: {
-    fineBody: false, noGpu: true, antialias: false, dpr: 0.72, grid: 112, maps: 256,
-    noiseSize: 256, leafSize: 256, treeStep: 15.0, clumpStep: 56, nearTrees: 18,
-    grass: 220, shrubs: 0, terrace: 3, pebbles: 0, rocks: 45, mist: 8,
-    reflect: 0, shadow: 0, impostor: 96, far: 4200, maxFps: 30,
+    fineBody: false, noGpu: true, antialias: false, dpr: 0.68, grid: 96, maps: 256,
+    noiseSize: 128, leafSize: 128, treeStep: 18.0, clumpStep: 68, nearTrees: 12,
+    grass: 120, shrubs: 0, terrace: 3, pebbles: 0, rocks: 28, mist: 4,
+    reflect: 0, shadow: 0, impostor: 64, far: 2800, maxFps: 30,
   },
   low: {
     fineBody: false, noGpu: false, antialias: false, dpr: 0.95, grid: 160, maps: 512,
