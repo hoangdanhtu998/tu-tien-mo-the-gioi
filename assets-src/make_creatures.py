@@ -1,3 +1,6 @@
+import sys, os
+sys.path.insert(0, r'C:\Users\hoang\Documents\tu-tien-mo-the-gioi\assets-src')
+from detail import detail_pass
 import bpy, bmesh, math, random
 from mathutils import Vector
 
@@ -41,6 +44,7 @@ def tube(pre, pts, r0, r1, m, bevel_res=3):
     o = bpy.data.objects.new(pre, cu); bpy.context.collection.objects.link(o); cu.materials.append(m); return o
 
 def export(name):
+    detail_pass()
     objs = list(bpy.data.objects)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)

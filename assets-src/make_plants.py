@@ -1,3 +1,6 @@
+import sys, os
+sys.path.insert(0, r'C:\Users\hoang\Documents\tu-tien-mo-the-gioi\assets-src')
+from detail import detail_pass
 import bpy, bmesh, math, random, sys
 from mathutils import Vector
 
@@ -22,6 +25,7 @@ def smooth(o):
     for f in o.data.polygons: f.use_smooth = True
 
 def export(prefix, name):
+    detail_pass()
     objs = [o for o in bpy.data.objects if o.name.startswith(prefix)]
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
