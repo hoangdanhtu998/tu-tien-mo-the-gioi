@@ -368,37 +368,41 @@ export function makeRetreats({ scene, pads, onToast }) {
     }
 
     // --------------------------------------------------------------------------
-    // 2. ẨN LINH TRẬN (`pads.herbs`): 4 Grounded Carved Stone Temple Lantern Shrines (`Trận Nhãn Thạch Đăng`)!
-    //    Replaces awkward floating hollow octagons with authentic grounded garden architecture + warm lantern glow!
+    // 2. ẨN LINH TRẬN (`pads.herbs`): 4 Real Blender-Sculpted Pagoda Stone Lanterns (`an-linh-thach-dang.glb`)!
     // --------------------------------------------------------------------------
     if (pads.herbs) {
       const p = pads.herbs;
       const g = new THREE.Group();
       g.position.set(p.x - 1.2, p.y, p.z);
 
-      const lanternGlowMat = new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0.78 });
       const mirrorRing = new THREE.Group();
       const mirrors = [];
       const corners = [[-6.0, -4.6], [4.6, -4.6], [4.6, 4.6], [-6.0, 4.6]];
+      const holders = [];
+      const glowTex = makeSoftSmokeTex('#ffdf9a', '#e89c42');
       for (const [cx, cz] of corners) {
         const lan = new THREE.Group();
         lan.position.set(cx, 0, cz);
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.54, 0.34, 6), stoneMat);
-        base.position.y = 0.17;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.45, 6), stoneMat);
-        post.position.y = 1.06;
-        const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.28, 0.18, 6), stoneMat);
-        tray.position.y = 1.85;
-        const fire = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.42, 6), lanternGlowMat);
-        fire.position.y = 2.15;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.44, 6), stoneMat);
-        cap.position.y = 2.58;
-        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), bronzeMat);
-        finial.position.y = 2.86;
-        lan.add(base, post, tray, fire, cap, finial);
+        const fire = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTex, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        fire.position.y = 2.28;
+        fire.scale.set(0.95, 0.95, 1);
+        lan.add(fire);
         mirrorRing.add(lan);
+        holders.push(lan);
         mirrors.push(fire);
       }
+      gltfLoader.load('./models/an-linh-thach-dang.glb', (gltf) => {
+        const proto = gltf.scene;
+        proto.traverse((o) => {
+          if (o.isMesh && o.material) {
+            o.castShadow = true; o.receiveShadow = true;
+            if (typeof o.material.metalness === 'number') o.material.metalness = Math.min(o.material.metalness, 0.38);
+          }
+        });
+        for (const h of holders) h.add(proto.clone(true));
+      });
       g.add(mirrorRing);
       fxGrp.add(g);
       refs.anLinh = { g, mirrorRing, mirrors };
@@ -511,6 +515,27 @@ export function makeRetreats({ scene, pads, onToast }) {
       pg.add(activeChains);
       fxGrp.add(pg);
       refs.prison = { pg, activeChains, core, soulBeam, soulWisps };
+
+      // ------------------------------------------------------------------------
+      // 6. BỆ ĐỘNG PHỦ CÁ NHÂN (`pads.cave`): Real Blender-Sculpted White-Jade Meditation Altar & Censers!
+      // ------------------------------------------------------------------------
+      const altarGrp = new THREE.Group();
+      altarGrp.position.set(p.x - 4.2, p.y, p.z + 0.4);
+      altarGrp.rotation.y = Math.PI * 0.5;
+      loadGlbInto('./models/dong-phu-altar.glb', altarGrp);
+      fxGrp.add(altarGrp);
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. SẠP THƯƠNG HỘI TIÊN CÁC (`pads.square`): Real Blender-Sculpted 2-Tier Market Pavilion Stall!
+    // --------------------------------------------------------------------------
+    if (pads.square) {
+      const sp = pads.square;
+      const stallGrp = new THREE.Group();
+      stallGrp.position.set(sp.x + 8.6, sp.y, sp.z - 5.2);
+      stallGrp.rotation.y = -0.62;
+      loadGlbInto('./models/thuong-hoi-stall.glb', stallGrp);
+      fxGrp.add(stallGrp);
     }
 
     scene.add(fxGrp);

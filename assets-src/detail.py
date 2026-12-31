@@ -13,43 +13,61 @@ def _mat_is_emissive(m):
     return bool(b and b.inputs['Emission Strength'].default_value > 0.25)
 
 def _get_grain_images():
-    """Generate and pack two lightweight 256x256 tileable organic grain maps (albedo breakup + normal/bump) once per blend."""
+    """Generate and pack 3 seamless 256x256 weathered PBR maps (albedo weathering, roughness, strong carved normal)."""
+    img_a = bpy.data.images.get('OrganicAlbedo')
     img_r = bpy.data.images.get('OrganicRough')
     img_n = bpy.data.images.get('OrganicNorm')
-    if img_r and img_n:
-        return img_r, img_n
+    if img_a and img_r and img_n:
+        return img_a, img_r, img_n
 
     S = 256
     h = [0.0] * (S * S)
+    crack = [0.0] * (S * S)
+    moss = [0.0] * (S * S)
     for y in range(S):
         for x in range(S):
-            # Seamless 4D torus-like periodic noise via 2D tiled sin/cos coords
             ax = (x / S) * math.tau
             ay = (y / S) * math.tau
-            p = Vector((math.cos(ax) * 2.4, math.sin(ax) * 2.4, math.cos(ay) * 2.4 + math.sin(ay) * 1.1))
-            v = _fbm(p, 4) * 0.55 + _fbm(p * 3.1 + Vector((7.3, 2.1, 4.9)), 3) * 0.35 + noise.noise(p * 7.5) * 0.15
-            h[y * S + x] = max(0.0, min(1.0, 0.5 + v * 0.65))
+            p = Vector((math.cos(ax) * 2.2, math.sin(ax) * 2.2, math.cos(ay) * 2.2 + math.sin(ay) * 1.15))
+            v1 = _fbm(p, 4)
+            v2 = _fbm(p * 3.2 + Vector((7.3, 2.1, 4.9)), 3)
+            v3 = noise.noise(p * 8.5 + Vector((1.7, 9.2, 3.4)))
+            # Ridged stone-vein / fracture lines (sharp dark crevices like cuu-long-co-dinh & hon-nguc-thap!)
+            ridge = 1.0 - abs(noise.noise(p * 4.2 + Vector((3.1, 5.7, 2.2))))
+            cr = max(0.0, (ridge - 0.72) / 0.28) ** 1.6
+            hv = max(0.0, min(1.0, 0.52 + v1 * 0.42 + v2 * 0.30 + v3 * 0.14 - cr * 0.45))
+            k = y * S + x
+            h[k] = hv
+            crack[k] = cr
+            moss[k] = max(0.0, min(1.0, (v1 * 0.6 + v2 * 0.4 - 0.12) * 2.2))
 
-    # Roughness/micro-grain grayscale map
+    img_a = bpy.data.images.new('OrganicAlbedo', S, S, alpha=False)
     img_r = bpy.data.images.new('OrganicRough', S, S, alpha=False)
-    px_r = [0.0] * (S * S * 4)
-    # Tangent-space normal map from heightfield
     img_n = bpy.data.images.new('OrganicNorm', S, S, alpha=False)
     img_n.colorspace_settings.name = 'Non-Color'
+    px_a = [0.0] * (S * S * 4)
+    px_r = [0.0] * (S * S * 4)
     px_n = [0.0] * (S * S * 4)
 
     for y in range(S):
         ym = (y - 1) % S; yp = (y + 1) % S
         for x in range(S):
             xm = (x - 1) % S; xp = (x + 1) % S
-            k = (y * S + x) * 4
-            hv = h[y * S + x]
-            # Roughness value in [0.58, 0.92] so surfaces never look like smooth plastic
-            rv = 0.58 + hv * 0.34
+            idx = y * S + x
+            k = idx * 4
+            hv = h[idx]; cr = crack[idx]; ms = moss[idx]
+            # High-contrast weathered mineral grain (0.34..1.0) with subtle antique moss-ochre patina
+            lum = max(0.28, min(1.0, 0.44 + hv * 0.56 - cr * 0.42))
+            r_c = lum * (1.0 - ms * 0.14)
+            g_c = lum * (1.0 + ms * 0.04)
+            b_c = lum * (1.0 - ms * 0.22)
+            px_a[k] = min(1.0, r_c); px_a[k + 1] = min(1.0, g_c); px_a[k + 2] = min(1.0, b_c); px_a[k + 3] = 1.0
+
+            rv = max(0.54, min(0.96, 0.62 + (1.0 - hv) * 0.30 + cr * 0.15))
             px_r[k] = rv; px_r[k + 1] = rv; px_r[k + 2] = rv; px_r[k + 3] = 1.0
 
-            dx = (h[y * S + xp] - h[y * S + xm]) * 2.8
-            dy = (h[yp * S + x] - h[ym * S + x]) * 2.8
+            dx = (h[y * S + xp] - h[y * S + xm]) * 6.5
+            dy = (h[yp * S + x] - h[ym * S + x]) * 6.5
             nx, ny, nz = -dx, -dy, 1.0
             ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
             px_n[k]     = (nx / ln) * 0.5 + 0.5
@@ -57,19 +75,20 @@ def _get_grain_images():
             px_n[k + 2] = (nz / ln) * 0.5 + 0.5
             px_n[k + 3] = 1.0
 
+    img_a.pixels.foreach_set(px_a)
     img_r.pixels.foreach_set(px_r)
     img_n.pixels.foreach_set(px_n)
     tmp = tempfile.gettempdir()
-    for im, fn in ((img_r, 'org_rough.png'), (img_n, 'org_norm.png')):
+    for im, fn in ((img_a, 'org_alb.png'), (img_r, 'org_rough.png'), (img_n, 'org_norm.png')):
         p = os.path.join(tmp, fn)
         im.filepath_raw = p
         im.file_format = 'PNG'
         im.update()
         im.save()
         im.pack()
-    return img_r, img_n
+    return img_a, img_r, img_n
 
-def _ensure_box_uv(me, scale=2.2):
+def _ensure_box_uv(me, scale=1.6):
     if not me.uv_layers:
         me.uv_layers.new(name='UVMap')
     uv_layer = me.uv_layers.active.data
@@ -86,7 +105,7 @@ def _ensure_box_uv(me, scale=2.2):
                 u, w = v.x, v.z
             uv_layer[li].uv = (u * scale, w * scale)
 
-def _wire_organic_pbr(m, img_r, img_n):
+def _wire_organic_pbr(m, img_a, img_r, img_n):
     if not m or not m.use_nodes or _mat_is_emissive(m):
         return
     nt = m.node_tree
@@ -95,32 +114,58 @@ def _wire_organic_pbr(m, img_r, img_n):
     bsdf = nt.nodes.get('Principled BSDF')
     if not bsdf:
         return
-    # Cap metallic so assets never look black/blown-out under valley IBL
     if bsdf.inputs['Metallic'].default_value > 0.38:
         bsdf.inputs['Metallic'].default_value = 0.38
-    # Skip glassy/transmissive dewdrops
     if bsdf.inputs['Transmission Weight'].default_value > 0.3:
         return
 
-    # Connect micro-roughness texture
+    # 1. Bake per-material tinted weathered albedo image (128x128 WebP ~6KB — 100% standard glTF 2.0 baseColorTexture!)
+    base_col = tuple(bsdf.inputs['Base Color'].default_value[:3])
+    tint_name = f'Alb_{m.name}'
+    img_t = bpy.data.images.get(tint_name)
+    if not img_t:
+        S = img_a.size[0]
+        src_px = list(img_a.pixels)
+        out_px = [0.0] * len(src_px)
+        # Convert linear base_col slightly boosted so multiplied with ~0.72 average grain it lands right on target!
+        br, bg, bb = [min(1.0, c * 1.35) for c in base_col]
+        for i in range(0, len(src_px), 4):
+            # Convert linear tint to sRGB for PNG storage (Blender treats sRGB PNG -> linear on load)
+            lr = min(1.0, src_px[i] * br)
+            lg = min(1.0, src_px[i + 1] * bg)
+            lb = min(1.0, src_px[i + 2] * bb)
+            out_px[i]     = lr ** (1.0 / 2.2) if lr > 0 else 0.0
+            out_px[i + 1] = lg ** (1.0 / 2.2) if lg > 0 else 0.0
+            out_px[i + 2] = lb ** (1.0 / 2.2) if lb > 0 else 0.0
+            out_px[i + 3] = 1.0
+        img_t = bpy.data.images.new(tint_name, S, S, alpha=False)
+        img_t.pixels.foreach_set(out_px)
+        p = os.path.join(tempfile.gettempdir(), f'{tint_name}.png')
+        img_t.filepath_raw = p; img_t.file_format = 'PNG'; img_t.update(); img_t.save(); img_t.pack()
+    tex_a = nt.nodes.new('ShaderNodeTexImage')
+    tex_a.name = 'OrganicAlbTex'
+    tex_a.image = img_t
+    nt.links.new(tex_a.outputs['Color'], bsdf.inputs['Base Color'])
+
+    # 2. Micro-roughness texture
     tex_r = nt.nodes.new('ShaderNodeTexImage')
     tex_r.name = 'OrganicRoughTex'
     tex_r.image = img_r
     nt.links.new(tex_r.outputs['Color'], bsdf.inputs['Roughness'])
 
-    # Connect normal map for tactile micro-relief (breaks up smooth plastic shading!)
+    # 3. Balanced tactile normal map (0.78: rich carved stone/wood grain without noisy over-bump!)
     tex_n = nt.nodes.new('ShaderNodeTexImage')
     tex_n.name = 'OrganicNormTex'
     tex_n.image = img_n
     nmap = nt.nodes.new('ShaderNodeNormalMap')
-    nmap.inputs['Strength'].default_value = 0.42
+    nmap.inputs['Strength'].default_value = 0.78
     nt.links.new(tex_n.outputs['Color'], nmap.inputs['Color'])
     nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
 
 def detail_pass(seed=3):
-    """Break up flat plastic look: organic normal/roughness maps + vertex-color noise, per-plate tint, and ground AO."""
+    """Break up smooth plastic look with weathered albedo/roughness/normal maps + vertex-color AO."""
     rnd = random.Random(seed)
-    img_r, img_n = _get_grain_images()
+    img_a, img_r, img_n = _get_grain_images()
 
     for o in [o for o in bpy.data.objects if o.type == 'CURVE']:
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
@@ -140,14 +185,15 @@ def detail_pass(seed=3):
             bm.to_mesh(me); bm.free()
             for f in me.polygons: f.use_smooth = True
 
-        _ensure_box_uv(me, scale=3.2 if any(k in n for k in ('shell', 'bark', 'trunk', 'stone', 'soil')) else 2.2)
+        uv_sc = 1.25 if any(k in n for k in ('wall', 'plinth', 'dais', 'stele', 'roof', 'floor', 'shaft', 'base')) else 2.2
+        _ensure_box_uv(me, scale=uv_sc)
         for m in me.materials:
-            _wire_organic_pbr(m, img_r, img_n)
+            _wire_organic_pbr(m, img_a, img_r, img_n)
 
         attr = me.color_attributes.get('Col') or me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
-        plated = any(k in n for k in ('shell', 'leaf', 'blade', 'feather', 'wart', 'stone', 'scute', 'wing'))
-        rocky = any(k in n for k in ('stone', 'soil', 'bark', 'trunk', 'branch', 'shell'))
-        freq = 10.0 if rocky else 6.0
+        plated = any(k in n for k in ('shell', 'leaf', 'blade', 'feather', 'wart', 'stone', 'scute', 'wing', 'pet'))
+        rocky = any(k in n for k in ('stone', 'soil', 'bark', 'trunk', 'branch', 'shell', 'wall', 'plinth', 'dais', 'stele', 'roof'))
+        freq = 8.0 if rocky else 5.5
         off = Vector((rnd.random() * 50, rnd.random() * 50, rnd.random() * 50))
         for poly in me.polygons:
             mat_i = poly.material_index
@@ -156,14 +202,16 @@ def detail_pass(seed=3):
                 for li in poly.loop_indices:
                     attr.data[li].color = (1.0, 1.0, 1.0, 1.0)
                 continue
-            pr = 1.0 - (rnd.random() * (0.28 if plated else 0.10))
+            mc = pm.get('_orig_col') if pm else None
+            mr, mg, mb = (mc[0], mc[1], mc[2]) if mc else (1.0, 1.0, 1.0)
+            pr = 1.0 - (rnd.random() * (0.24 if plated else 0.08))
             for li in poly.loop_indices:
                 v = me.vertices[me.loops[li].vertex_index].co
                 w = o.matrix_world @ v
                 nn = _fbm(w * freq + off) * 0.5 + 0.5
                 fine = noise.noise(w * freq * 4.5 + off) * 0.5 + 0.5
-                k = (0.48 + 0.38 * nn + 0.14 * fine) if rocky else (0.56 + 0.32 * nn + 0.12 * fine)
+                k = (0.58 + 0.30 * nn + 0.12 * fine) if rocky else (0.66 + 0.24 * nn + 0.10 * fine)
                 ao = 0.72 + 0.28 * max(0.0, min(1.0, w.z / (zmax * 0.55)))
                 c = k * ao * pr
-                tint = 1.0 + (nn - 0.5) * 0.12
-                attr.data[li].color = (min(1.0, c * tint), min(1.0, c), min(1.0, c / tint), 1.0)
+                tint = 1.0 + (nn - 0.5) * 0.10
+                attr.data[li].color = (min(1.0, mr * c * tint), min(1.0, mg * c), min(1.0, mb * c / tint), 1.0)
