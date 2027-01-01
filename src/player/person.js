@@ -213,9 +213,12 @@ const SURF = (studio) => /* glsl */`
           float specPrimary = pow(sinTH1, 42.) * .25 * (.52+.48*strand);
           float specSecondary = pow(sinTH2, 16.) * .26;
           float rootDepth = smoothstep(.18, .92, nr.b);
-          c *= (.68 + .26 * strand + .12 * strandFine) * (.78 + .22 * rootDepth);
-          glow += (vec3(.88, .92, 1.0) * specPrimary + (c * 1.45 + vec3(.14, .18, .24)) * specSecondary) * (.45 + .55 * key) * fibre;
-          glow += vec3(.28, .40, .52) * (.22 * rim + .08 * key) * fibre;
+          c *= (.66 + .28 * strand + .14 * strandFine) * (.72 + .28 * rootDepth);
+          glow += (vec3(.94, .96, 1.0) * specPrimary * 1.35 + (c * 1.55 + vec3(.16, .20, .26)) * specSecondary) * (.48 + .58 * key) * fibre;
+          // Dual-tone cinematic hair rim: warm sun gold on sunlit edge + cool mist silver on shadow edge!
+          float sunSide = clamp(dot(wn, uSun) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 hairRimCol = mix(vec3(0.42, 0.58, 0.78), vec3(1.0, 0.88, 0.62), sunSide);
+          glow += hairRimCol * (0.36 * rim + 0.10 * key) * fibre;
           // Immortal Hair Tip Luster (Nguyên Anh lvl 3 -> Đại Thừa lvl 6) + Elder Silver Frost (uAge > 2)
           float hairAsc = smoothstep(2.2, 6.0, uRealm);
           float elderFrost = clamp(uAge - 2.0, 0.0, 1.0);
@@ -257,19 +260,21 @@ const SURF = (studio) => /* glsl */`
           fineTwill = mix(.5,fineTwill,weave);
           slub=mix(.5,slub,weave);
           float bullion = 0.84 + 0.31 * weave * sin((vT.x + vT.y) * 260.0) * trim;
-          // Subtle tone-on-tone jacquard pattern + woven thread micro-contrast (stays crisp at ALL distances!)
-          c *= (0.80 + 0.26 * slub + 0.10 * fineTwill) * (0.90 + 0.18 * brocPattern) * seamAO;
-          c = mix(c, c * bullion, trim * 0.65);
+          // Crisp imperial silk fold contrast + woven jacquard damask + sparkling gold bullion embroidery!
+          c *= (0.74 + 0.30 * slub + 0.12 * fineTwill) * (0.86 + 0.24 * brocPattern) * seamAO;
+          c = mix(c, c * bullion, trim * 0.72);
           float realmNorm = clamp(uRealm / 6.0, 0.0, 1.0);
-          float embAwaken = smoothstep(1.2, 5.0, uRealm);
+          float embAwaken = smoothstep(0.6, 5.0, uRealm);
           float veinFlow = pow(max(0.0, sin(vT.y * 46.0 - uDrench.z * 1.8 + sin(vT.x * 28.0) * 1.6)), 8.0);
-          float hemGlow = trim * (0.28 + 0.85 * embAwaken) * bullion;
-          float celestialVeins = veinFlow * smoothstep(3.0, 6.0, uRealm) * (0.25 + 0.75 * charlie);
+          float hemGlow = trim * (0.36 + 0.92 * embAwaken) * bullion;
+          float celestialVeins = veinFlow * smoothstep(2.0, 6.0, uRealm) * (0.25 + 0.75 * charlie);
           vec3 Hsilk = normalize(uSun - vv);
           float yarn = dot(tanS,Hsilk);
-          float silkSpec = (.4+.6*exp(-yarn*yarn*12.)) * pow(max(0.0, dot(wn, Hsilk)), mix(18.0, 44.0, trim)) * (0.14 + 0.48 * brocPattern + 0.65 * trim);
-          glow += mix(c * 0.55 + vec3(.06,.05,.07), vec3(.96,.74,.34), trim * 0.85) * (0.04 + 0.145 * charlie * (0.7 + 0.5 * brocPattern) + 0.09 * key + silkSpec*.46) * fibre;
-          glow += uRealmCol * (charlie * realmNorm * 0.52 + hemGlow * 0.22 + celestialVeins * 0.58) * fibre;
+          float silkSpec = (.42+.58*exp(-yarn*yarn*12.)) * pow(max(0.0, dot(wn, Hsilk)), mix(16.0, 42.0, trim)) * (0.18 + 0.54 * brocPattern + 0.85 * trim);
+          float clothSun = clamp(dot(wn, uSun) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 cineRim = mix(vec3(0.46, 0.62, 0.82), vec3(1.0, 0.88, 0.60), clothSun) * rim * (0.22 + 0.18 * trim);
+          glow += mix(c * 0.58 + vec3(.06,.05,.07), vec3(1.0,.80,.38), trim * 0.88) * (0.05 + 0.18 * charlie * (0.7 + 0.5 * brocPattern) + 0.10 * key + silkSpec*.62) * fibre + cineRim * fibre;
+          glow += uRealmCol * (charlie * (0.10 + realmNorm * 0.55) + hemGlow * 0.28 + celestialVeins * 0.62) * fibre;
         }
       }
       if(uDrench.x+uDrench.y>0. && m>0.5 && m<4.5){

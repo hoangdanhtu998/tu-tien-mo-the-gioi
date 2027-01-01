@@ -83,6 +83,9 @@ void main(){
       }
       float sunProx=exp(-length((uv0-uSunUV)*vec2(aspect,1.0))*1.55);
       bg+=uSunTint*(rays*0.048*sunProx*uSunVis);
+      // Subtle horizontal anamorphic sun lens streak (blockbuster cinema touch!)
+      float streakY=exp(-abs(uv0.y-uSunUV.y)*36.0)*exp(-abs(uv0.x-uSunUV.x)*2.4);
+      bg+=uSunTint*(streakY*0.055*uSunVis*clamp(rays*0.35,0.0,1.0));
     }
   }
   vec3 glow=vec3(0.);
@@ -111,10 +114,16 @@ void main(){
     glow+=ink*intensity*min(scatter*.21,vec3(.24));
   }
   vec3 c=bg*(1.-clamp(fx.a,0.,1.))+fx.rgb+glow;
-  // 3. Subtle Cinema Anamorphic Vignette (frames 3D vista with blockbuster depth!)
+  // 3. Filmic Split-Toning (subtle cool ink-jade shadows + warm honey highlights) & Anamorphic Vignette
   if(uCinema>0.5){
+    float lum=dot(c,vec3(0.2126,0.7152,0.0722));
+    vec3 shTint=vec3(0.95,0.99,1.05);
+    vec3 hiTint=vec3(1.04,1.01,0.95);
+    c*=mix(shTint,hiTint,smoothstep(0.08,0.68,lum));
+    // Gentle cinematic S-curve contrast without crushing foliage
+    c=mix(c, c*c*(3.0-2.0*clamp(c,0.0,1.0)), 0.14);
     vec2 vg=(v-0.5)*vec2(1.15, 1.0);
-    c*=mix(1.0, 0.80, smoothstep(0.32, 0.88, dot(vg, vg)));
+    c*=mix(1.0, 0.78, smoothstep(0.30, 0.88, dot(vg, vg)));
   }
   gl_FragColor=vec4(max(c,vec3(0.)),1.);
   #include <tonemapping_fragment>

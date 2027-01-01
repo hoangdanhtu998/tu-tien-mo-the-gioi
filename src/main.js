@@ -216,8 +216,16 @@ if (!walking) {                                              // scenery only: th
     mountModal.onclick = (e) => { if (e.target === mountModal) mountModal.hidden = true; };
     document.body.append(mountModal);
     const scenic = document.createElement('style');
-    scenic.textContent = 'body.scenic > :not(#view){visibility:hidden!important}';
+    scenic.textContent = `
+      body.scenic > :not(#view):not(.cine-bar){visibility:hidden!important}
+      .cine-bar{position:fixed;left:0;right:0;height:0;background:#050608;z-index:40;pointer-events:none;transition:height .42s cubic-bezier(.22,1,.36,1)}
+      .cine-bar.top{top:0}.cine-bar.bot{bottom:0}
+      body.scenic .cine-bar{height:clamp(34px,6.5vh,72px)}
+    `;
     document.head.append(scenic);
+    const barTop = document.createElement('div'); barTop.className = 'cine-bar top';
+    const barBot = document.createElement('div'); barBot.className = 'cine-bar bot';
+    document.body.append(barTop, barBot);
     const scenicButton = document.createElement('button');
     scenicButton.textContent = 'Ngắm cảnh (H)';
     scenicButton.title = 'Nhấn H, Esc hoặc chạm hai lần để hiện lại giao diện';
@@ -268,6 +276,7 @@ if (!walking) {                                              // scenery only: th
       },
       onBreakthroughFx: () => {
         const st = me.mover.state;
+        if (!pass.status.reduced) me.follow.impulse(0.32);
         spectacle.onCast({ ox: st.x, oz: st.z, tx: st.x, tz: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
         spectacle.onImpact({ x: st.x, z: st.z, face: st.face, power: 6, vfxScale: 1.85, color: '#f6d478', t: now });
       },
@@ -385,6 +394,7 @@ if (!walking) {                                              // scenery only: th
         const rm = CULTIVATION_REALMS[realmLevel] || CULTIVATION_REALMS[0];
         const spellColor = STYLES[move.vfx]?.body ?? school.palette[0];
         rpg?.onCast(spec?.dmg || 2, now);
+        if (!pass.status.reduced && (spec?.dmg || 0) >= 3) me.follow.impulse(Math.min(0.28, (spec.dmg - 1.5) * 0.055));
         spectacle.onCast({
           ox: feet.x, oz: feet.z,
           tx: feet.x + Math.sin(face) * 4.5, tz: feet.z + Math.cos(face) * 4.5,

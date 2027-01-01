@@ -17,7 +17,7 @@ export function solidCells(geometry, walk) {
 const cellOf = (x, y, z) => ((Math.floor(x * 2) + 2048) * 4096 + Math.floor(z * 2) + 2048) * 256 + clamp(Math.floor(y * 2) + 20, 0, 255);
 
 export function makeFollow(walk, solid) {
-  const c = { yaw: 0, pitch: 0.17, reach: FOLLOW.distance, now: FOLLOW.distance, x: 0, y: 0, z: 0, rest: 9, lift: 0 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), eye = new THREE.Vector3(), look = new THREE.Vector3();
+  const c = { yaw: 0, pitch: 0.17, reach: FOLLOW.distance, now: FOLLOW.distance, x: 0, y: 0, z: 0, rest: 9, lift: 0, fovAdd: 0, shake: 0, shakeT: 0 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const ray = (o = 0, p = c.pitch + c.lift) => [-Math.sin(c.yaw + o) * Math.cos(p), Math.sin(p), -Math.cos(c.yaw + o) * Math.cos(p)];
   function clear(want, o = 0) {
     const [dx, dy, dz] = ray(o); for (let d = 0.5; d <= want + 0.3; d += 0.2) { const x = c.x + dx * d, y = c.y + dy * d, z = c.z + dz * d; if (y < walk.groundAt(x, z) + 0.1 || solid.has(cellOf(x, y, z))) return Math.max(0.6, d - 0.45); } return want;
@@ -27,18 +27,27 @@ export function makeFollow(walk, solid) {
     for (let p = 0; p < 0.62; p += 0.04) { const [dx, dy, dz] = ray(0, c.pitch + p); let ok = true; for (let d = 0.6; ok && d <= c.reach; d += 0.4) ok = c.y + dy * d > walk.groundAt(c.x + dx * d, c.z + dz * d) + 0.45; if (ok) return p; } return 0.62;
   }
   const drag = (dx, dy) => { c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -0.22, 1.15); c.rest = 0; }, zoom = (k) => { c.reach = clamp(c.reach * k, FOLLOW.near, Math.max(FOLLOW.far, c.flight ? 42 : 28)); };
+  /** Trigger a short cinematic impact camera shake + FOV punch (heavy strikes, parries, thunder). */
+  const impulse = (strength = 0.18) => { c.shake = Math.min(0.45, Math.max(c.shake, strength)); };
   /** dt = 0 puts the camera in place at once. */
   function update(dt, who, height, guided) {
     const e = (lag) => (dt ? 1 - Math.exp(-dt / lag) : 1), k = e(FOLLOW.lag); c.x += (who.x - c.x) * k; c.y += (who.y + height - c.y) * k; c.z += (who.z - c.z) * k; c.rest += dt;
     if (dt && c.rest > FOLLOW.waitAfterDrag && who.v > 0.4) { const d = wrap(who.face - c.yaw); c.yaw = wrap(c.yaw + d * (1 - Math.exp(-dt / FOLLOW.settle * (guided ? 1.4 : 0.55 * (1 + Math.cos(d)) / 2)))); c.pitch += ((c.flight ? .43 : .17) - c.pitch) * (1 - Math.exp(-dt / 5)); }
     const p = rise(); c.lift += (p - c.lift) * e(p > c.lift ? FOLLOW.liftUp : FOLLOW.letOut);
+    // Dynamic speed FOV breathing (smoothly widens on sprint/flight, tightens to portrait framing at rest)
+    const targetFov = clamp((who.v || 0) * 1.35, 0, 7.5) + c.shake * 6.5;
+    c.fovAdd += (targetFov - c.fovAdd) * e(0.28);
+    if (c.shake > 0.001) { c.shake = Math.max(0, c.shake - dt * 1.45); c.shakeT += dt * 42; }
     // Rays to both sides see a wall coming, so the camera eases in before it has to.
     const free = clear(c.reach); let want = free; for (const o of [0.14, -0.14, 0.28, -0.28]) want = Math.min(want, mix(clear(c.reach, o), c.reach, Math.abs(o) / 0.42));
     c.now += (want - c.now) * e(want < c.now ? FOLLOW.pullIn : FOLLOW.letOut); if (free < c.reach) c.now = Math.min(c.now, free + 0.3);
   }
   function pose(cam) {
-    const [dx, dy, dz] = ray(); eye.set(c.x + dx * c.now, c.y + dy * c.now, c.z + dz * c.now); eye.y = Math.max(eye.y, walk.feetAt(eye.x, eye.z) + 0.3); look.set(c.x, c.y + 0.10, c.z);
-    cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = cam.aspect < 1 ? mix(FOLLOW.fov, 68, smooth(1, 0.5, cam.aspect)) : FOLLOW.fov; if(c.flight)cam.fov=Math.max(cam.fov,cam.aspect<1?78:63); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const [dx, dy, dz] = ray();
+    const sx = c.shake > 0.001 ? Math.sin(c.shakeT * 1.13) * c.shake * 0.24 : 0;
+    const sy = c.shake > 0.001 ? Math.cos(c.shakeT * 1.47) * c.shake * 0.18 : 0;
+    eye.set(c.x + dx * c.now + sx, c.y + dy * c.now + sy, c.z + dz * c.now); eye.y = Math.max(eye.y, walk.feetAt(eye.x, eye.z) + 0.3); look.set(c.x, c.y + 0.12, c.z);
+    cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = (cam.aspect < 1 ? mix(FOLLOW.fov, 68, smooth(1, 0.5, cam.aspect)) : FOLLOW.fov) + c.fovAdd; if(c.flight)cam.fov=Math.max(cam.fov,cam.aspect<1?78:63); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
-  return { state: c, drag, zoom, update, pose, get tooClose() { return c.now < 1.2; } };
+  return { state: c, drag, zoom, impulse, update, pose, get tooClose() { return c.now < 1.2; } };
 }
