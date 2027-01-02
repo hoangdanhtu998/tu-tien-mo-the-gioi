@@ -1,5 +1,5 @@
-// Aligns the 3 generated East Asian Xianxia Donghua face portraits onto the exact UV eye/mouth
-// coordinates of every character's .bin header and writes alpha-feathered 1024x1024 WebP face maps.
+// Aligns the 3 generated East Asian Xianxia Donghua face portraits with 100% UNIFORM aspect ratio
+// (zero vertical squashing!) onto the exact 3D head eye/mouth zone of every character's .bin header.
 import fs from 'fs';
 import path from 'path';
 import { chromium } from 'playwright-core';
@@ -13,7 +13,6 @@ const SRC = {
   fox:   { file: path.join(ART, 'xianxia_fox_face_uv_texture_1798881691235.jpg'),   eyeDx: 0.193, eyeY: 0.405, mouthY: 0.758 },
 };
 
-// Map all 11 characters to their East Asian archetype + subtle individual tone/mark
 const CAST = [
   { id: 'lang-tieu',       arch: 'male',  bright: 1.02, sat: 0.96, warm: 0.00, mark: null },
   { id: 'thanh-lien-kiem', arch: 'male',  bright: 1.04, sat: 0.94, warm: -0.02, mark: { col: '#4aa88c', style: 'sword' } },
@@ -35,7 +34,6 @@ function readFaceMeta(id) {
   const [py, pspan] = head.plane;
   const [ex, ey] = head.face.eye;
   const [my] = head.face.mouth;
-  // Convert world face plane coords to 0..1 texture coords (top-down canvas Y = 1 - v)
   return {
     eyeDx: ex / (pspan * 2),
     eyeY:  1 - (0.5 + (ey - py) / (pspan * 2)),
@@ -62,43 +60,46 @@ for (const ch of CAST) {
     const [srcIm, oldIm] = await Promise.all([loadImg(srcUrl), loadImg(oldUrl)]);
     const S = 1024;
 
-    // 1. Sample average skin color & existing alpha mask from the original face texture so skin blends 100% seamlessly!
+    // 1. Keep original feathered oval alpha mask, and use fixed idempotent natural East Asian skin target
+    //    (so re-running the script never compounds brightness!).
     const oldCv = document.createElement('canvas'); oldCv.width = oldCv.height = S;
     const oldCtx = oldCv.getContext('2d', { willReadFrequently: true });
     oldCtx.drawImage(oldIm, 0, 0, S, S);
     const oldPx = oldCtx.getImageData(0, 0, S, S).data;
-    // Sample cheek skin from original (x=280, y=620)
-    let or = 0, og = 0, ob = 0, oc = 0;
-    for (let y = 595; y < 635; y += 2) for (let x = 270; x < 310; x += 2) {
-      const k = (y * S + x) * 4;
-      if (oldPx[k + 3] > 200) { or += oldPx[k]; og += oldPx[k + 1]; ob += oldPx[k + 2]; oc++; }
-    }
-    const targetSkin = oc ? [or / oc, og / oc, ob / oc] : [234, 206, 186];
+    const targetSkin = ch.arch === 'male' ? [228, 198, 178] : [236, 208, 192];
 
-    // 2. Affine-align generated East Asian face onto exact target eyeDx, eyeY, mouthY!
+    // 2. 100% UNIFORM SCALE (scaleX === scaleY) so eyes, nose & lips NEVER squash or stretch!
+    // Scale fits eye-to-mouth span cleanly inside the 3D head face zone while keeping natural East Asian proportions.
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = `rgb(${Math.round(targetSkin[0])},${Math.round(targetSkin[1])},${Math.round(targetSkin[2])})`;
     ctx.fillRect(0, 0, S, S);
 
-    const sx = meta.eyeDx / srcInfo.eyeDx;
-    const sy = (meta.mouthY - meta.eyeY) / (srcInfo.mouthY - srcInfo.eyeY);
-    // Keep natural aspect ratio by blending sy slightly toward sx so features never look squashed
-    const scaleX = sx;
-    const scaleY = sy * 0.82 + sx * 0.18;
-    const drawW = S * scaleX;
-    const drawH = S * scaleY;
+    const syExact = (meta.mouthY - meta.eyeY) / (srcInfo.mouthY - srcInfo.eyeY);
+    const sxExact = meta.eyeDx / srcInfo.eyeDx;
+    // Uniform scale anchored on vertical eye-to-mouth fit (with slight 6% lift so eyes & mouth stay inside 3D sockets!)
+    const scale = Math.min(sxExact * 0.92, syExact * 1.08);
+    const drawW = S * scale;
+    const drawH = S * scale; // STRICTLY EQUAL TO drawW — ZERO ASPECT DISTORTION!
     const dx = S * 0.5 - drawW * 0.5;
-    const dy = S * meta.eyeY - drawH * srcInfo.eyeY;
-    // Seamlessly extend forehead skin above dy so the top of the oval alpha mask never clips!
+    // Center the midpoint between eyes and mouth onto the 3D head's exact eye-mouth midpoint
+    const targetMidY = (meta.eyeY + meta.mouthY) * 0.5;
+    const srcMidY    = (srcInfo.eyeY + srcInfo.mouthY) * 0.5;
+    const dy = S * targetMidY - drawH * srcMidY;
+
+    // Seamlessly pad edges outside the uniformly scaled portrait using border skin tone
     if (dy > 0) ctx.drawImage(srcIm, 0, 0, srcIm.width, 16, dx, 0, drawW, dy + 8);
+    if (dx > 0) {
+      ctx.drawImage(srcIm, 0, 0, 16, srcIm.height, 0, dy, dx + 8, drawH);
+      ctx.drawImage(srcIm, srcIm.width - 16, 0, 16, srcIm.height, dx + drawW - 8, dy, S - (dx + drawW) + 8, drawH);
+    }
     ctx.drawImage(srcIm, dx, dy, drawW, drawH);
 
-    // 3. Match cheek skin tone of generated image to original neck/head skin tone (eliminates ANY edge seam!)
+    // 3. Match cheek skin tone to target 3D head skin tone + apply feathered oval alpha mask
     const imgData = ctx.getImageData(0, 0, S, S);
     const px = imgData.data;
     let sr = 0, sg = 0, sb = 0, sc = 0;
-    for (let y = 595; y < 635; y += 2) for (let x = 270; x < 310; x += 2) {
+    for (let y = 595; y < 635; y += 2) for (let x = 285; x < 325; x += 2) {
       const k = (y * S + x) * 4;
       sr += px[k]; sg += px[k + 1]; sb += px[k + 2]; sc++;
     }
@@ -108,11 +109,9 @@ for (const ch of CAST) {
     const gb = (targetSkin[2] / Math.max(40, srcSkin[2])) * ch.bright * (1 - ch.warm);
 
     for (let i = 0; i < px.length; i += 4) {
-      // Preserve exact original radial oval alpha mask!
       const a = oldPx[i + 3];
       if (a === 0) { px[i + 3] = 0; continue; }
       let r = px[i] * gr, g = px[i + 1] * gg, b = px[i + 2] * gb;
-      // Subtle saturation tweak
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       r = lum + (r - lum) * ch.sat;
       g = lum + (g - lum) * ch.sat;
@@ -124,30 +123,28 @@ for (const ch of CAST) {
     }
     ctx.putImageData(imgData, 0, 0);
 
-    // 4. Delicate Xianxia forehead Huadian / Sword-Seal mark (subtle, painterly, not cartoon!)
+    // 4. Delicate Xianxia forehead Huadian / Sword-Seal mark
     if (ch.mark) {
-      const mx = S * 0.5, my = S * (meta.eyeY - 0.145);
+      const mx = S * 0.5, my = S * (meta.eyeY - 0.135);
       ctx.save();
       ctx.globalAlpha = 0.72;
       ctx.fillStyle = ch.mark.col;
       ctx.translate(mx, my);
       if (ch.mark.style === 'petal' || ch.mark.style === 'lotus') {
-        // Delicate 3-petal crimson/gold/jade huadian
         for (const [ang, scx, scy] of [[0, 1.0, 1.0], [-0.48, 0.65, 0.78], [0.48, 0.65, 0.78]]) {
           ctx.save(); ctx.rotate(ang);
           ctx.beginPath();
-          ctx.moveTo(0, -18 * scy);
-          ctx.quadraticCurveTo(8 * scx, 0, 0, 14 * scy);
-          ctx.quadraticCurveTo(-8 * scx, 0, 0, -18 * scy);
+          ctx.moveTo(0, -16 * scy);
+          ctx.quadraticCurveTo(7 * scx, 0, 0, 12 * scy);
+          ctx.quadraticCurveTo(-7 * scx, 0, 0, -16 * scy);
           ctx.fill();
           ctx.restore();
         }
       } else {
-        // Slender vertical Xianxia sword/flame/bolt seal
         ctx.beginPath();
-        ctx.moveTo(0, -20);
-        ctx.quadraticCurveTo(7, -4, 0, 18);
-        ctx.quadraticCurveTo(-7, -4, 0, -20);
+        ctx.moveTo(0, -18);
+        ctx.quadraticCurveTo(6, -3, 0, 16);
+        ctx.quadraticCurveTo(-6, -3, 0, -18);
         ctx.fill();
       }
       ctx.restore();
@@ -157,7 +154,7 @@ for (const ch of CAST) {
   }, { srcUrl: srcDataUrls[ch.arch], oldUrl: oldDataUrl, srcInfo, meta, ch });
 
   fs.writeFileSync(oldPath, Buffer.from(outBase64, 'base64'));
-  console.log('BAKED:', ch.id, ch.arch, Math.round(Buffer.from(outBase64, 'base64').length / 1024) + 'KB');
+  console.log('FIXED:', ch.id, ch.arch);
 }
 
 await b.close();

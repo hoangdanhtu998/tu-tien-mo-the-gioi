@@ -67,18 +67,18 @@ function buildCatalog(gender, titles, eyes, marks) {
     const skinR = 1.0 + rngAt(i, 1) * (isFem ? 0.045 : 0.055);
     const skinG = 1.0 + rngAt(i, 2) * 0.032 - (isFem ? 0.0 : 0.015);
     const skinB = 1.0 + rngAt(i, 3) * 0.045 - (isFem ? -0.01 : 0.025);
-    // 3D Bone Structure Morphs (uMorphA: jaw, chin, cheek, noseW | uMorphB: noseBridge, lipFull, browDepth, vLine)
+    // Subtle, anatomically balanced 3D Bone Structure Morphs (never distorts face proportions!)
     const morphA = [
-      +(rngAt(i, 4) * (isFem ? 0.55 : 0.85) + (isFem ? -0.25 : 0.20)).toFixed(3),
-      +(rngAt(i, 5) * 0.70).toFixed(3),
-      +(rngAt(i, 6) * 0.65).toFixed(3),
-      +(rngAt(i, 7) * 0.60 + (isFem ? -0.20 : 0.10)).toFixed(3),
+      +(rngAt(i, 4) * (isFem ? 0.22 : 0.30) + (isFem ? -0.10 : 0.08)).toFixed(3),
+      +(rngAt(i, 5) * 0.24).toFixed(3),
+      +(rngAt(i, 6) * 0.22).toFixed(3),
+      +(rngAt(i, 7) * 0.22 + (isFem ? -0.08 : 0.04)).toFixed(3),
     ];
     const morphB = [
-      +(rngAt(i, 8) * 0.65 + (isFem ? 0.05 : 0.20)).toFixed(3),
-      +(rngAt(i, 9) * 0.65 + (isFem ? 0.15 : -0.05)).toFixed(3),
-      +(rngAt(i, 10) * 0.60 + (isFem ? -0.15 : 0.25)).toFixed(3),
-      +(Math.max(0, rngAt(i, 11) * 0.5 + (isFem ? 0.45 : 0.12))).toFixed(3),
+      +(rngAt(i, 8) * 0.25 + (isFem ? 0.04 : 0.10)).toFixed(3),
+      +(rngAt(i, 9) * 0.24 + (isFem ? 0.08 : -0.02)).toFixed(3),
+      +(rngAt(i, 10) * 0.22 + (isFem ? -0.06 : 0.10)).toFixed(3),
+      +(Math.max(0, rngAt(i, 11) * 0.20 + (isFem ? 0.22 : 0.06))).toFixed(3),
     ];
     const eyeSlant = +(rngAt(i, 12) * 0.0022 + (base === 'fox' ? 0.0014 : 0)).toFixed(4);
     const lipTint = isFem ? ['#c86a6e', '#d65862', '#c87868', '#b84858', '#d46e78'][i % 5] : null;
@@ -145,15 +145,15 @@ export async function buildCatalogFace(faceId, size = 512) {
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, size, size);
 
-  // Subtle iris color tint around exact UV eye centers (34.1%, 50.3%) and (65.9%, 50.3%)
+  // Subtle iris color tint around exact uniform-scaled UV eye centers
   if (f.eyeColor) {
     ctx.save();
     ctx.globalCompositeOperation = 'color';
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.50;
     ctx.fillStyle = f.eyeColor;
-    for (const ex of [size * 0.341, size * 0.659]) {
+    for (const ex of [size * 0.376, size * 0.624]) {
       ctx.beginPath();
-      ctx.arc(ex, size * 0.503, size * 0.032, 0, Math.PI * 2);
+      ctx.arc(ex, size * 0.495, size * 0.024, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
