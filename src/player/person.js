@@ -56,10 +56,16 @@ const VERT = /* glsl */`mat4 bm = uBones[int(bi.x)]*bw.x + uBones[int(bi.y)]*bw.
         p0.xz = mix(p0.xz, p0.xz * (1.0 + 0.065 * isYouth), headMask);
       }
       if (mat > 4.5) {
-        // Clean balanced oval face + Where Winds Meet 3D Bone-Structure Morphs (uMorphA/uMorphB)
+        // Refined East Asian Donghua oval / V-line jawline sculpt (eliminates chubby balloon cheeks!)
+        // + Where Winds Meet 3D Bone-Structure Morphs (uMorphA/uMorphB)
         float frM = smoothstep(0.0, 0.045, alt.z);
         float ax = abs(alt.x), ay = alt.y, sx = sign(alt.x);
         float jawBand = smoothstep(1.62, 1.54, p0.y);
+        float cheekBulge = exp(-pow((p0.y - 1.584) / 0.046, 2.0));
+        float lowerJaw = smoothstep(1.638, 1.542, p0.y);
+        float femSlim = clamp(-g, 0.0, 1.0);
+        p0.x *= (1.0 - (0.145 + 0.045 * femSlim) * cheekBulge - (0.085 + 0.040 * femSlim) * lowerJaw);
+        p0.z *= (1.0 - 0.045 * cheekBulge);
         p0.x *= (0.985 + max(g, 0.0) * 0.02 * jawBand) * (1.0 - uMorphB.w * 0.075 * jawBand);
         // uMorphA.x: Jaw Width | uMorphA.y: Chin Length/Height | uMorphA.z: Cheekbone Fullness | uMorphA.w: Nose Width
         float mJaw = exp(-dot(vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026), vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026)));

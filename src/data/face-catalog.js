@@ -151,9 +151,9 @@ export async function buildCatalogFace(faceId, size = 512) {
     ctx.globalCompositeOperation = 'color';
     ctx.globalAlpha = 0.50;
     ctx.fillStyle = f.eyeColor;
-    for (const ex of [size * 0.376, size * 0.624]) {
+    for (const ex of [size * 0.348, size * 0.652]) {
       ctx.beginPath();
-      ctx.arc(ex, size * 0.495, size * 0.024, 0, Math.PI * 2);
+      ctx.arc(ex, size * 0.480, size * 0.028, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

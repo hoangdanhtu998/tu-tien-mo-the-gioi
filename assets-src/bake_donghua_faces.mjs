@@ -60,32 +60,29 @@ for (const ch of CAST) {
     const [srcIm, oldIm] = await Promise.all([loadImg(srcUrl), loadImg(oldUrl)]);
     const S = 1024;
 
-    // 1. Keep original feathered oval alpha mask, and use fixed idempotent natural East Asian skin target
-    //    (so re-running the script never compounds brightness!).
+    // 1. Keep original feathered oval alpha mask, and match exact warm peach-ivory 3D head/neck skin tone
+    //    (calibrated against actual in-studio 3D head renders so there is ZERO pale mask ring!).
     const oldCv = document.createElement('canvas'); oldCv.width = oldCv.height = S;
     const oldCtx = oldCv.getContext('2d', { willReadFrequently: true });
     oldCtx.drawImage(oldIm, 0, 0, S, S);
     const oldPx = oldCtx.getImageData(0, 0, S, S).data;
-    const targetSkin = ch.arch === 'male' ? [228, 198, 178] : [236, 208, 192];
+    const targetSkin = ch.arch === 'male' ? [206, 166, 146] : [214, 178, 162];
 
-    // 2. 100% UNIFORM SCALE (scaleX === scaleY) so eyes, nose & lips NEVER squash or stretch!
-    // Scale fits eye-to-mouth span cleanly inside the 3D head face zone while keeping natural East Asian proportions.
+    // 2. 100% UNIFORM SCALE (scaleX === scaleY) matched directly to inter-ocular socket width!
+    //    Fills the newly sculpted slender Donghua 3D face naturally (no tiny face on balloon head!).
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
-    ctx.fillStyle = `rgb(${Math.round(targetSkin[0])},${Math.round(targetSkin[1])},${Math.round(targetSkin[2])})`;
+    ctx.fillStyle = `rgb(${targetSkin[0]},${targetSkin[1]},${targetSkin[2]})`;
     ctx.fillRect(0, 0, S, S);
 
-    const syExact = (meta.mouthY - meta.eyeY) / (srcInfo.mouthY - srcInfo.eyeY);
     const sxExact = meta.eyeDx / srcInfo.eyeDx;
-    // Uniform scale anchored on vertical eye-to-mouth fit (with slight 6% lift so eyes & mouth stay inside 3D sockets!)
-    const scale = Math.min(sxExact * 0.92, syExact * 1.08);
+    const scale = sxExact * 0.96;
     const drawW = S * scale;
-    const drawH = S * scale; // STRICTLY EQUAL TO drawW — ZERO ASPECT DISTORTION!
+    const drawH = S * scale; // STRICTLY 1:1 UNIFORM — ZERO SQUASHING!
     const dx = S * 0.5 - drawW * 0.5;
-    // Center the midpoint between eyes and mouth onto the 3D head's exact eye-mouth midpoint
-    const targetMidY = (meta.eyeY + meta.mouthY) * 0.5;
-    const srcMidY    = (srcInfo.eyeY + srcInfo.mouthY) * 0.5;
-    const dy = S * targetMidY - drawH * srcMidY;
+    // Anchor eye line cleanly on the 3D eye sockets (slightly lifted for balanced forehead & chin)
+    const targetEyeY = meta.eyeY - 0.022;
+    const dy = S * targetEyeY - drawH * srcInfo.eyeY;
 
     // Seamlessly pad edges outside the uniformly scaled portrait using border skin tone
     if (dy > 0) ctx.drawImage(srcIm, 0, 0, srcIm.width, 16, dx, 0, drawW, dy + 8);
@@ -95,11 +92,11 @@ for (const ch of CAST) {
     }
     ctx.drawImage(srcIm, dx, dy, drawW, drawH);
 
-    // 3. Match cheek skin tone to target 3D head skin tone + apply feathered oval alpha mask
+    // 3. Match cheek skin tone to target 3D head skin tone + smooth feathered oval alpha mask
     const imgData = ctx.getImageData(0, 0, S, S);
     const px = imgData.data;
     let sr = 0, sg = 0, sb = 0, sc = 0;
-    for (let y = 595; y < 635; y += 2) for (let x = 285; x < 325; x += 2) {
+    for (let y = 570; y < 610; y += 2) for (let x = 265; x < 305; x += 2) {
       const k = (y * S + x) * 4;
       sr += px[k]; sg += px[k + 1]; sb += px[k + 2]; sc++;
     }
@@ -108,18 +105,27 @@ for (const ch of CAST) {
     const gg = (targetSkin[1] / Math.max(40, srcSkin[1])) * ch.bright;
     const gb = (targetSkin[2] / Math.max(40, srcSkin[2])) * ch.bright * (1 - ch.warm);
 
-    for (let i = 0; i < px.length; i += 4) {
-      const a = oldPx[i + 3];
-      if (a === 0) { px[i + 3] = 0; continue; }
-      let r = px[i] * gr, g = px[i + 1] * gg, b = px[i + 2] * gb;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      r = lum + (r - lum) * ch.sat;
-      g = lum + (g - lum) * ch.sat;
-      b = lum + (b - lum) * ch.sat;
-      px[i]     = Math.max(0, Math.min(255, r));
-      px[i + 1] = Math.max(0, Math.min(255, g));
-      px[i + 2] = Math.max(0, Math.min(255, b));
-      px[i + 3] = a;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const i = (y * S + x) * 4;
+        const origA = oldPx[i + 3];
+        if (origA === 0) { px[i + 3] = 0; continue; }
+        // Extra smooth elliptical feather around outer cheek/forehead edge so zero hard border ever appears
+        const nx = (x / S - 0.5) / 0.34;
+        const ny = (y / S - 0.54) / 0.35;
+        const rr = Math.hypot(nx, ny);
+        const soft = rr < 0.72 ? 1.0 : Math.max(0, Math.min(1, (1.0 - rr) / 0.28));
+        const a = Math.round(origA * soft * soft * (3 - 2 * soft));
+        let r = px[i] * gr, g = px[i + 1] * gg, b = px[i + 2] * gb;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        r = lum + (r - lum) * ch.sat;
+        g = lum + (g - lum) * ch.sat;
+        b = lum + (b - lum) * ch.sat;
+        px[i]     = Math.max(0, Math.min(255, r));
+        px[i + 1] = Math.max(0, Math.min(255, g));
+        px[i + 2] = Math.max(0, Math.min(255, b));
+        px[i + 3] = a;
+      }
     }
     ctx.putImageData(imgData, 0, 0);
 

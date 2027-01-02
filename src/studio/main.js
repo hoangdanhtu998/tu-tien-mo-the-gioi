@@ -28,7 +28,7 @@ const home = el('a', '', 'Vào game', people); home.href = './index.html';
 const assetsLink = el('a', '', 'Kho Assets', people); assetsLink.href = './assets.html';
 const tabs = el('div', 'tabs', '', panel), pages = {}, tabB = {}; let tab = 'move';
 for (const [k, name] of [['move', 'Chuyển động'], ['gallery', '🎭 100 Mặt Á Đông'], ['face', 'Dán mặt'], ['pixel', 'Điểm ảnh']]) { tabB[k] = button(name, tabs, () => open(k)); pages[k] = el('div', 'page', '', panel); }
-function open(k) { tab = k; for (const j in pages) { pages[j].classList.toggle('on', j === k); tabB[j].classList.toggle('on', j === k); } stage.close(k === 'move' && !closeUp ? 0 : 1); if (k !== 'move') { stage.view.yaw = stage.state.face; stage.view.pitch = 0.02; pose('stand'); } editor.show(k === 'face' || k === 'pixel' ? k : 'move'); if (k === 'gallery') renderFaceGallery(); }
+function open(k) { tab = k; for (const j in pages) { pages[j].classList.toggle('on', j === k); tabB[j].classList.toggle('on', j === k); } stage.close(k === 'move' && !closeUp ? 0 : 1); if (k !== 'move') { stage.view.yaw = stage.state.face; stage.view.pitch = 0.02; pose('stand'); } editor.show(k === 'face' || k === 'pixel' ? k : 'move'); if (footEl) footEl.style.display = (k === 'face' || k === 'pixel') ? '' : 'none'; if (k === 'gallery') renderFaceGallery(); }
 
 // movement and mood
 let closeUp = false; const M = pages.move, group = (label, to = M) => { const g = el('div', '', '', to); el('div', 'label', label, g); return el('div', 'row', '', g); };
@@ -221,7 +221,8 @@ function renderFaceGallery() {
 }
 
 // face
-const editor = makeEditor({ ui, pages, foot: el('div', 'foot', '', panel), stage, get id() { return id; } });
+const footEl = el('div', 'foot', '', panel);
+const editor = makeEditor({ ui, pages, foot: footEl, stage, get id() { return id; } });
 async function choose(k, { keepWeapon = false, keepDye = false } = {}) {
   id = k; faces.forEach((b, j) => b.classList.toggle('on', j === k));
   faceTabGender = FEMALE_MODEL_IDS.has(k) ? 'nu' : 'nam';
