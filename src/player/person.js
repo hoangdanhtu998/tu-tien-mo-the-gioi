@@ -56,14 +56,14 @@ const VERT = /* glsl */`mat4 bm = uBones[int(bi.x)]*bw.x + uBones[int(bi.y)]*bw.
         p0.xz = mix(p0.xz, p0.xz * (1.0 + 0.065 * isYouth), headMask);
       }
       if (mat > 4.5) {
-        // Gentle, youthful East Asian Donghua oval jawline (smooth full cheeks, ZERO gaunt hollow dent!)
+        // Broad, smooth convex East Asian Donghua oval jawline (NO narrow cheek pinch, NO pear-shaped jaw!)
         float frM = smoothstep(0.0, 0.045, alt.z);
         float ax = abs(alt.x), ay = alt.y, sx = sign(alt.x);
         float jawBand = smoothstep(1.62, 1.54, p0.y);
         float femSlim = clamp(-g, 0.0, 1.0);
-        // Smooth gentle taper ONLY toward the lower jaw/chin (never pinches mid-cheeks!)
-        float chinTaper = smoothstep(1.605, 1.535, p0.y);
-        p0.x *= (1.0 - (0.065 + 0.035 * femSlim) * chinTaper);
+        // Smooth broad taper from mid-face down to chin (convex, youthful, balanced!)
+        float ovalTaper = pow(smoothstep(1.630, 1.530, p0.y), 1.25);
+        p0.x *= (1.0 - (0.095 + 0.025 * femSlim) * ovalTaper);
         p0.x *= (0.985 + max(g, 0.0) * 0.02 * jawBand) * (1.0 - uMorphB.w * 0.055 * jawBand);
         // uMorphA.x: Jaw Width | uMorphA.y: Chin Length/Height | uMorphA.z: Cheekbone Fullness | uMorphA.w: Nose Width
         float mJaw = exp(-dot(vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026), vec2((ax - 0.038) / 0.026, (ay - 1.572) / 0.026)));
@@ -184,6 +184,9 @@ const SURF = (studio) => /* glsl */`
         glow += vec3(0.95, 0.72, 0.68) * pow(max(0.0, dot(reflect(vv, wn), uSun)), 18.0) * (0.18 + 0.14 * fem) * lipMask;
       }
       if (m < 0.5 || m > 4.5) {
+        // Natural soft chin-cast occlusion shadow on the neck (eliminates flat cardboard neck look!)
+        float neckZone = smoothstep(1.565, 1.535, vF.y) * smoothstep(1.42, 1.49, vF.y);
+        c *= (1.0 - 0.18 * neckZone);
         // Pre-integrated warm Skin Subsurface Scattering + Where Winds Meet Cool-Blue Wuxia Rim Light
         float dl = dot(wn, uSun);
         float daylight=clamp(max(uSunCol.r,max(uSunCol.g,uSunCol.b))*max(0.,dl),0.,1.);

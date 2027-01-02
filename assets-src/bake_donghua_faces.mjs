@@ -110,13 +110,22 @@ for (const ch of CAST) {
         const i = (y * S + x) * 4;
         const origA = oldPx[i + 3];
         if (origA === 0) { px[i + 3] = 0; continue; }
-        // Extra smooth elliptical feather around outer cheek/forehead edge so zero hard border ever appears
+        // Smooth elliptical feather + radial edge skin-evening (eliminates ANY mask seam at 3/4 angles!)
         const nx = (x / S - 0.5) / 0.34;
         const ny = (y / S - 0.54) / 0.35;
         const rr = Math.hypot(nx, ny);
-        const soft = rr < 0.72 ? 1.0 : Math.max(0, Math.min(1, (1.0 - rr) / 0.28));
+        const soft = rr < 0.70 ? 1.0 : Math.max(0, Math.min(1, (1.0 - rr) / 0.30));
         const a = Math.round(origA * soft * soft * (3 - 2 * soft));
         let r = px[i] * gr, g = px[i + 1] * gg, b = px[i + 2] * gb;
+        // Blend outer cheek perimeter smoothly toward targetSkin so the face melts invisibly into the 3D head!
+        const edgeMix = rr < 0.56 ? 0.0 : Math.min(0.65, ((rr - 0.56) / 0.44) * 0.65);
+        r = r * (1 - edgeMix) + targetSkin[0] * edgeMix;
+        g = g * (1 - edgeMix) + targetSkin[1] * edgeMix;
+        b = b * (1 - edgeMix) + targetSkin[2] * edgeMix;
+        // Gentle natural hairline shadow at very top of forehead under bangs (kills bright bald forehead gap!)
+        const topSh = y < 290 ? Math.max(0, (290 - y) / 140) : 0;
+        const hairShade = 1.0 - Math.min(0.26, topSh * 0.26);
+        r *= hairShade; g *= hairShade; b *= hairShade;
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         r = lum + (r - lum) * ch.sat;
         g = lum + (g - lum) * ch.sat;
