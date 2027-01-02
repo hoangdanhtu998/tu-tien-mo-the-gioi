@@ -338,6 +338,93 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
     root.name = `hy3d-${data.id}`;
     const clone = data.gltfScene.clone(true);
     const mats = [];
+    const uClothTime = { value: 0 };
+    // x = wind speed (m/s), y = forward run speed (m/s), z = damped spin inertia (rad/s)
+    const uClothWind = { value: new THREE.Vector3(1.4, 0, 0) };
+    const uClothHeight = { value: data.id === 'hy3d-huyen-ton' ? 1.80 : data.id === 'hy3d-han-lap' ? 1.76 : data.id === 'hy3d-tien-de-nu' ? 1.68 : data.id === 'hy3d-female' ? 1.66 : 1.74 };
+
+    const clothVertexInject = (shader) => {
+      shader.uniforms.uClothTime = uClothTime;
+      shader.uniforms.uClothWind = uClothWind;
+      shader.uniforms.uClothHeight = uClothHeight;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uClothTime;
+uniform vec3 uClothWind;
+uniform float uClothHeight;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+{
+  float hN = clamp(position.y / max(uClothHeight, 1.0), 0.0, 1.0);
+  float lat = abs(position.x);
+  float wind = clamp(uClothWind.x, 0.0, 10.0);
+  float spd  = clamp(uClothWind.y, 0.0, 8.0);
+  float spin = clamp(uClothWind.z, -8.0, 8.0);
+  float energy = 0.22 + wind * 0.14 + spd * 0.22 + abs(spin) * 0.26;
+  float freq = 3.2 + wind * 0.55 + spd * 0.85;
+  float tC = uClothTime;
+
+  // 1. Wide hanging silk sleeves (strictly outside torso |x| > 0.22, looser toward bottom cuffs)
+  float sleeveW = smoothstep(0.20, 0.44, lat) * smoothstep(0.84, 0.64, hN) * smoothstep(0.12, 0.30, hN);
+  float cuffLoose = 0.35 + 0.65 * smoothstep(0.72, 0.26, hN);
+  sleeveW *= cuffLoose;
+
+  // 2. Lower hanfu robe hem / skirt train (locked to 0 at boot soles y < 0.04 so feet never float!)
+  float hemW = smoothstep(0.56, 0.09, hN) * smoothstep(0.035, 0.15, position.y);
+  // Subtle flare bias on outer robe edges
+  float skirtEdge = 0.55 + 0.45 * smoothstep(0.08, 0.34, length(position.xz));
+  hemW *= skirtEdge;
+
+  // 3. Long flowing back hair (strictly behind head z < -0.035, NEVER touches face or crown!)
+  float hairW = smoothstep(-0.035, -0.095, position.z) * smoothstep(0.89, 0.78, hN) * smoothstep(0.42, 0.64, hN);
+
+  // Multi-octave traveling silk waves
+  float w1 = sin(position.y * 9.5 - tC * freq + lat * 5.5 + position.z * 4.0);
+  float w2 = cos(position.y * 18.0 - tC * (freq * 1.55) - position.x * 8.0);
+  float w3 = sin(position.x * 11.0 + position.z * 9.0 - tC * (freq * 0.85));
+  float ripple = w1 * 0.62 + w2 * 0.28 + w3 * 0.20;
+
+  // Sleeve billowing: flutters laterally & trails backward with wind/sprint, lifts softly
+  if (sleeveW > 0.001) {
+    float trail = (wind * 0.011 + spd * 0.024);
+    transformed.z -= sleeveW * (trail + max(0.0, ripple) * 0.024 * energy);
+    transformed.x += sleeveW * (ripple * 0.022 * energy + sign(position.x) * (abs(spin) * 0.014 + wind * 0.004));
+    transformed.y += sleeveW * (0.010 * energy * (0.5 + 0.5 * w1) + trail * 0.35);
+    // Tangential whip during spin
+    transformed.z += sleeveW * (-position.x * spin * 0.042);
+    transformed.x += sleeveW * (position.z * spin * 0.028);
+  }
+
+  // Lower robe skirt / train: traveling silk ripple + wind stream + centrifugal spin flare
+  if (hemW > 0.001) {
+    vec2 rad = normalize(position.xz + vec2(1e-4, 1e-4));
+    float flare = abs(spin) * 0.018 + wind * 0.0045 + spd * 0.008;
+    transformed.xz += rad * (hemW * (flare + ripple * 0.014 * energy));
+    transformed.z -= hemW * (wind * 0.009 + spd * 0.022);
+    transformed.y += hemW * (0.006 * energy * (0.5 + 0.5 * w2) + flare * 0.25);
+    // Centrifugal lag whip around Y axis
+    transformed.x += hemW * (position.z * spin * 0.045);
+    transformed.z += hemW * (-position.x * spin * 0.045);
+  }
+
+  // Long back hair streaming with wind & turn inertia
+  if (hairW > 0.001) {
+    float hWave = sin(position.y * 14.0 - tC * (freq * 1.25) + position.x * 7.0);
+    transformed.z -= hairW * (wind * 0.012 + spd * 0.026 + (0.5 + 0.5 * hWave) * 0.016 * energy);
+    transformed.x += hairW * (hWave * 0.018 * energy - spin * 0.022);
+    transformed.y += hairW * (wind * 0.004 + spd * 0.009);
+  }
+
+  // Never let cloth clip below the floor plane
+  if (position.y > 0.004) transformed.y = max(transformed.y, 0.004);
+}`
+        );
+    };
+
     clone.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -357,6 +444,8 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
         m.roughness = 0.56;
         m.metalness = 0.0;
         m.side = THREE.DoubleSide;
+        m.onBeforeCompile = clothVertexInject;
+        m.customProgramCacheKey = () => 'hy3d-cloth-v1';
         o.material = m;
         mats.push(m);
       }
@@ -369,21 +458,52 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
     const dummyTex = new THREE.CanvasTexture(dummyC);
     const uniforms = { uBones, uDrench, uFold: { value: 0 }, uGender: { value: FEMALE_IDS.has(data.id) ? -1.0 : 1.0 }, uAge: { value: 1.0 }, uRealm: { value: 6 }, tFace: { value: dummyTex }, uFaceOn: { value: 1 }, uSkin: { value: new THREE.Color(1, 1, 1) } };
     const world = BONES.map(() => new THREE.Matrix4()), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), L = new THREE.Matrix4(), un = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
-    const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3();
+    const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(), _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    let prevX = null, prevZ = null, prevYaw = null, prevT = null;
+    let smoothSpd = 0, smoothSpin = 0, spinVel = 0, smoothWind = 1.4;
+
     function apply(pose) {
       BONES.forEach(([, parent, p], i) => {
         const o = parent < 0 ? [0, 0, 0] : BONES[parent][2]; at.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (parent < 0) { at.y += pose.lift; at.z += pose.shift ?? 0; }
         L.compose(at, pose.turn[i], one); world[i].multiplyMatrices(parent < 0 ? pose.root : world[parent], L); uBones.value[i].multiplyMatrices(world[i], un[i]);
       });
       pose.root.decompose(_pos, _quat, _scl);
+      _euler.setFromQuaternion(_quat, 'YXZ');
+      const t = uDrench.value.z || 0;
+      const dt = prevT !== null ? Math.max(0.004, Math.min(0.1, t - prevT)) : 0.016;
+      if (prevX !== null) {
+        const instSpd = Math.hypot(_pos.x - prevX, _pos.z - prevZ) / dt;
+        let dyaw = _euler.y - prevYaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        const instSpin = Math.max(-9, Math.min(9, dyaw / dt));
+        smoothSpd += (Math.min(8, instSpd) - smoothSpd) * Math.min(1, dt * 8.5);
+        // Under-damped spring on spin inertia so sleeves/skirt whip and settle gracefully!
+        spinVel += (instSpin - smoothSpin) * 28.0 * dt - spinVel * 6.2 * dt;
+        smoothSpin += spinVel * dt;
+      }
+      prevX = _pos.x; prevZ = _pos.z; prevYaw = _euler.y; prevT = t;
+
+      uClothTime.value = t;
+      uClothWind.value.set(smoothWind, smoothSpd, smoothSpin);
+
       root.position.set(_pos.x, _pos.y + (pose.lift || 0) * 0.65, _pos.z);
       root.quaternion.copy(_quat);
-      // Subtle living breath + sway so the sculpted Donghua figure feels alive
-      const t = uDrench.value.z || 0;
-      clone.position.y = Math.sin(t * 2.1) * 0.008;
-      clone.rotation.z = Math.sin(t * 1.1) * 0.012;
+      // Living breath + aerodynamic sprint lean + subtle stride sway
+      const strideBob = smoothSpd > 0.25 ? Math.abs(Math.sin(t * (5.2 + smoothSpd * 0.6))) * Math.min(0.032, smoothSpd * 0.008) : 0;
+      clone.position.y = Math.sin(t * 2.1) * 0.008 + strideBob;
+      clone.rotation.x = Math.min(0.14, smoothSpd * 0.024);
+      clone.rotation.z = Math.sin(t * 1.1) * 0.010 - Math.max(-0.10, Math.min(0.10, smoothSpin * 0.018));
     }
-    const soft = { reset() {}, advance() {} };
+    const soft = {
+      reset() { prevX = prevZ = prevYaw = prevT = null; smoothSpd = smoothSpin = spinVel = 0; },
+      advance(n, t, opts) {
+        const targetBlow = opts?.blow ?? 1.4;
+        smoothWind += (targetBlow - smoothWind) * 0.14;
+        if (typeof t === 'number') uClothTime.value = t;
+        uClothWind.value.x = smoothWind;
+      },
+    };
     const face = makeFace({ value: new THREE.Vector4() }, { value: new THREE.Vector4() }, { value: new THREE.Vector4() }, 1);
     return {
       id: data.id,
