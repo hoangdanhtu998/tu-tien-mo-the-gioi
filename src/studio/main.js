@@ -11,6 +11,8 @@ import { FLIGHT_ARTIFACTS } from '../player/flying-sword.js';
 import { WEAPONS, WEAPON_STANCES, DEFAULT_WEAPON_BY_PERSON } from '../player/weapons.js';
 import { OUTFIT_DYES, WARDROBE_PRESETS } from '../player/wardrobe.js';
 import { MOODS } from '../player/face.js';
+import { MALE_FACES, FEMALE_FACES, buildCatalogFace } from '../data/face-catalog.js';
+import { readFacePreset, writeFacePreset } from '../player/face-store.js';
 
 const params = new URLSearchParams(location.search), kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 let id = [params.get('p'), kept('person'), 'lang-tieu'].find((k) => PEOPLE.some(([p]) => p === k)), now = 0;
@@ -25,8 +27,8 @@ const people = el('div', 'people', '', panel), faces = new Map(); for (const [k,
 const home = el('a', '', 'Vào game', people); home.href = './index.html';
 const assetsLink = el('a', '', 'Kho Assets', people); assetsLink.href = './assets.html';
 const tabs = el('div', 'tabs', '', panel), pages = {}, tabB = {}; let tab = 'move';
-for (const [k, name] of [['move', 'Chuyển động'], ['face', 'Dán mặt'], ['pixel', 'Điểm ảnh']]) { tabB[k] = button(name, tabs, () => open(k)); pages[k] = el('div', 'page', '', panel); }
-function open(k) { tab = k; for (const j in pages) { pages[j].classList.toggle('on', j === k); tabB[j].classList.toggle('on', j === k); } stage.close(k === 'move' && !closeUp ? 0 : 1); if (k !== 'move') { stage.view.yaw = stage.state.face; stage.view.pitch = 0.02; pose('stand'); } editor.show(k); }
+for (const [k, name] of [['move', 'Chuyển động'], ['gallery', '🎭 100 Mặt Á Đông'], ['face', 'Dán mặt'], ['pixel', 'Điểm ảnh']]) { tabB[k] = button(name, tabs, () => open(k)); pages[k] = el('div', 'page', '', panel); }
+function open(k) { tab = k; for (const j in pages) { pages[j].classList.toggle('on', j === k); tabB[j].classList.toggle('on', j === k); } stage.close(k === 'move' && !closeUp ? 0 : 1); if (k !== 'move') { stage.view.yaw = stage.state.face; stage.view.pitch = 0.02; pose('stand'); } editor.show(k === 'face' || k === 'pixel' ? k : 'move'); if (k === 'gallery') renderFaceGallery(); }
 
 // movement and mood
 let closeUp = false; const M = pages.move, group = (label, to = M) => { const g = el('div', '', '', to); el('div', 'label', label, g); return el('div', 'row', '', g); };
@@ -161,10 +163,68 @@ const talkB = button('Nói', group('Miệng'), () => { const on = !stage.who.fac
 const own = el('div', '', '', M); el('div', 'label', 'Tự chỉnh từng phần', own); for (const [k, name, a, b] of [['smile', 'Khóe miệng', -1, 1], ['open', 'Mở miệng', 0, 1], ['pucker', 'Chúm môi', 0, 1], ['browUp', 'Nâng mày', -1, 1], ['browIn', 'Buồn / giận', -1, 1], ['lids', 'Nhắm mắt', -0.3, 1], ['squint', 'Nheo mắt', 0, 1], ['x', 'Nhìn ngang', -1, 1], ['y', 'Nhìn dọc', -1, 1]]) bars[k] = slide(name, own, a, b, 0, (v) => { hold[k] = v; free(true); });
 function free(on) { if (on) { stage.who.face.pin(hold); setMood(null); } else { for (const k in hold) { hold[k] = 0; bars[k].set(0); } stage.who?.face.pin(null); } }
 
+// 🎭 Kho 100 Khuôn Mặt Á Đông (50 Nam · 50 Nữ — chia rõ giới tính, giữ nguyên Mặt Gốc cho từng nhân vật!)
+const FEMALE_MODEL_IDS = new Set(['bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu']);
+const G = pages.gallery;
+let faceTabGender = FEMALE_MODEL_IDS.has(id) ? 'nu' : 'nam';
+let faceSearch = '';
+const gHead = el('div', '', '', G);
+el('div', 'label', '🎭 Kho 100 Khuôn Mặt Á Đông (50 Nam · 50 Nữ · Không trùng)', gHead);
+const gCtrl = el('div', 'row', '', gHead);
+const gBtnNam = button('♂ Mặt Nam (50)', gCtrl, () => { faceTabGender = 'nam'; renderFaceGallery(); });
+const gBtnNu  = button('♀ Mặt Nữ (50)',  gCtrl, () => { faceTabGender = 'nu';  renderFaceGallery(); });
+const gBtnOrig = button('↺ Mặt Gốc', gCtrl, () => {
+  writeFacePreset(id, null);
+  stage.who?.wear(null);
+  renderFaceGallery();
+});
+const gBtnRand = button('🎲 Ngẫu nhiên', gCtrl, async () => {
+  const pool = faceTabGender === 'nu' ? FEMALE_FACES : MALE_FACES;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pick) await applyCatalogFace(pick.id);
+});
+const gSearch = document.createElement('input');
+gSearch.type = 'search';
+gSearch.placeholder = 'Tìm theo tên mặt (vd: Kiếm, Tiên Tử, Hồ, Ma Tôn...)';
+gSearch.style.cssText = 'width:100%;margin:8px 0;padding:7px 10px;border-radius:4px;background:#161920;color:#f1ece0;border:1px solid rgba(226,201,143,.35);font:12.5px system-ui,sans-serif;box-sizing:border-box';
+gSearch.oninput = () => { faceSearch = gSearch.value.trim().toLowerCase(); renderFaceGallery(); };
+G.append(gSearch);
+const gStatus = el('div', '', '', G);
+gStatus.style.cssText = 'font-size:12px;color:#d6c89e;margin-bottom:6px';
+const gList = el('div', 'row', '', G);
+gList.style.cssText = 'max-height:56vh;overflow-y:auto;gap:5px;padding-right:4px';
+
+async function applyCatalogFace(faceId) {
+  writeFacePreset(id, faceId);
+  const built = await buildCatalogFace(faceId, 512);
+  if (built && stage.who) stage.who.wear(built);
+  renderFaceGallery();
+}
+
+function renderFaceGallery() {
+  const cur = readFacePreset(id);
+  const isModelFem = FEMALE_MODEL_IDS.has(id);
+  gBtnNam.classList.toggle('on', faceTabGender === 'nam');
+  gBtnNu.classList.toggle('on', faceTabGender === 'nu');
+  gBtnOrig.classList.toggle('on', !cur);
+  gStatus.textContent = cur
+    ? `Đang dùng: ${cur.toUpperCase()} · Đã tự lưu cho nhân vật này (vào game áp dụng ngay)`
+    : `Đang dùng: Mặt Gốc Á Đông của nhân vật (${isModelFem ? '♀ Nữ' : '♂ Nam'})`;
+  const pool = faceTabGender === 'nu' ? FEMALE_FACES : MALE_FACES;
+  const filtered = faceSearch ? pool.filter((f) => f.name.toLowerCase().includes(faceSearch) || f.id.includes(faceSearch)) : pool;
+  gList.innerHTML = '';
+  for (const f of filtered) {
+    const num = f.id.split('-')[1];
+    const b = button(`${f.gender === 'nu' ? '♀' : '♂'} #${num} · ${f.name}`, gList, () => applyCatalogFace(f.id), cur === f.id ? 'on' : '');
+    b.style.cssText = 'flex:1 1 calc(50% - 4px);text-align:left;font-size:12px;padding:6px 8px';
+  }
+}
+
 // face
 const editor = makeEditor({ ui, pages, foot: el('div', 'foot', '', panel), stage, get id() { return id; } });
 async function choose(k, { keepWeapon = false, keepDye = false } = {}) {
   id = k; faces.forEach((b, j) => b.classList.toggle('on', j === k));
+  faceTabGender = FEMALE_MODEL_IDS.has(k) ? 'nu' : 'nam';
   try { localStorage.setItem('person', k); } catch { /* private mode */ }
   if (!keepWeapon && DEFAULT_WEAPON_BY_PERSON[k]) {
     const defW = DEFAULT_WEAPON_BY_PERSON[k];
@@ -175,7 +235,16 @@ async function choose(k, { keepWeapon = false, keepDye = false } = {}) {
     setDye('original'); stage.setOutfitDye('original');
     try { localStorage.setItem('outfitDye', 'original'); } catch { /* private mode */ }
   }
-  await stage.load(k); free(false); setMood('calm'); talkB.classList.remove('on'); await editor.wear(); if (still) shoot();
+  await stage.load(k); free(false); setMood('calm'); talkB.classList.remove('on');
+  const savedPreset = readFacePreset(k);
+  if (savedPreset) {
+    const built = await buildCatalogFace(savedPreset, 512);
+    if (built) stage.who.wear(built);
+  } else {
+    await editor.wear();
+  }
+  if (tab === 'gallery') renderFaceGallery();
+  if (still) shoot();
 }
 
 // looking around
