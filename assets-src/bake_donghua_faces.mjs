@@ -66,7 +66,7 @@ for (const ch of CAST) {
     const oldCtx = oldCv.getContext('2d', { willReadFrequently: true });
     oldCtx.drawImage(oldIm, 0, 0, S, S);
     const oldPx = oldCtx.getImageData(0, 0, S, S).data;
-    const targetSkin = ch.arch === 'male' ? [206, 166, 146] : [214, 178, 162];
+    const targetSkin = ch.arch === 'male' ? [218, 182, 162] : [226, 194, 178];
 
     // 2. 100% UNIFORM SCALE (scaleX === scaleY) matched directly to inter-ocular socket width!
     //    Fills the newly sculpted slender Donghua 3D face naturally (no tiny face on balloon head!).
