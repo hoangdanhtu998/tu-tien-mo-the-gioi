@@ -346,8 +346,15 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
       const src = o.material;
       if (src) {
         const m = src.clone();
-        if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
-        m.roughness = 0.58;
+        if (m.map) {
+          m.map.colorSpace = THREE.SRGBColorSpace;
+          m.map.anisotropy = 4;
+          // Soft Donghua jade-porcelain bounce so faces & silk folds never crush to dark grey under key light
+          m.emissive = new THREE.Color('#fffaf2');
+          m.emissiveMap = m.map;
+          m.emissiveIntensity = 0.16;
+        }
+        m.roughness = 0.56;
         m.metalness = 0.0;
         m.side = THREE.DoubleSide;
         o.material = m;
@@ -360,7 +367,7 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
     const dummyC = document.createElement('canvas'); dummyC.width = dummyC.height = 64;
     const dummyCtx = dummyC.getContext('2d'); dummyCtx.fillStyle = '#f0d8c8'; dummyCtx.fillRect(0, 0, 64, 64);
     const dummyTex = new THREE.CanvasTexture(dummyC);
-    const uniforms = { uBones, uDrench, tFace: { value: dummyTex }, uFaceOn: { value: 1 }, uSkin: { value: new THREE.Color(1, 1, 1) } };
+    const uniforms = { uBones, uDrench, uFold: { value: 0 }, uGender: { value: FEMALE_IDS.has(data.id) ? -1.0 : 1.0 }, uAge: { value: 1.0 }, uRealm: { value: 6 }, tFace: { value: dummyTex }, uFaceOn: { value: 1 }, uSkin: { value: new THREE.Color(1, 1, 1) } };
     const world = BONES.map(() => new THREE.Matrix4()), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), L = new THREE.Matrix4(), un = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
     const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3();
     function apply(pose) {

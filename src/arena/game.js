@@ -38,7 +38,7 @@ export function enterArena({canvas,body,face,person,tier,params}){
   const weaponFx=makeWeaponHolder(me.body.world);
   try{
     weaponFx.setWeapon(localStorage.getItem('weaponId')||DEFAULT_WEAPON_BY_PERSON[person]||'mac-van-but');
-    weaponFx.setStance(localStorage.getItem('weaponStance')||'hand');
+    weaponFx.setStance(person.startsWith('hy3d-')?'float':(localStorage.getItem('weaponStance')||'hand'));
     me.body.setOutfitDye(localStorage.getItem('outfitDye')||'original');
   }catch{weaponFx.setWeapon(DEFAULT_WEAPON_BY_PERSON[person]||'mac-van-but');}
   w.scene.add(weaponFx.root);

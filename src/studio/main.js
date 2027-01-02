@@ -118,7 +118,7 @@ const setPreset = radio(WARDROBE_PRESETS.map((p) => [p.id, p.name]), presetRow, 
 
 // 8 Bespoke 3D Divine Weapons + Carry Stance
 const savedWeapon = kept('weaponId') || DEFAULT_WEAPON_BY_PERSON[id] || 'mac-van-but';
-const savedStance = kept('weaponStance') || 'hand';
+const savedStance = id.startsWith('hy3d-') ? 'float' : (kept('weaponStance') || 'hand');
 const setWeapon = radio(WEAPONS, group('⚔ Thần Binh / Vũ Khí 3D (Mang vào game)'), (wId) => {
   stage.setWeapon(wId);
   try { localStorage.setItem('weaponId', wId); } catch { /* private mode */ }
@@ -235,6 +235,9 @@ async function choose(k, { keepWeapon = false, keepDye = false } = {}) {
   if (!keepDye) {
     setDye('original'); stage.setOutfitDye('original');
     try { localStorage.setItem('outfitDye', 'original'); } catch { /* private mode */ }
+  }
+  if (k.startsWith('hy3d-')) {
+    setStance('float'); stage.setWeaponStance('float');
   }
   await stage.load(k); free(false); setMood('calm'); talkB.classList.remove('on');
   const savedPreset = readFacePreset(k);

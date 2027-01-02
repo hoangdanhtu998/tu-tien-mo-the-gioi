@@ -14,8 +14,8 @@ const cloth={
  'thoi-mien':['#40234b','#af73b4','#edcaa1',1.12],
 };
 export function regalia(mesh,id,rig){
-  // This traveller already has a separately modelled woven mantle and case.
-  if(id==='thuy-vu')return {step(){},dispose(){}};
+  // This traveller and Hunyuan3D sculpted immortals already have bespoke woven mantles/pauldrons.
+  if(id==='thuy-vu'||id.startsWith('hy3d-'))return {step(){},dispose(){}};
   const style=id.replace(/-nam$/,''),[warp,weft,wire,length]=cloth[style]||cloth['tan-tu'];
   const pos=[],detail=[],index=[],TAU=2*Math.PI;
   const {sin,cos,PI}=Math;
