@@ -1,6 +1,7 @@
 // One person from art/people: a mesh made by formulas, moved by seventeen bones, a few dozen soft points and a face that moves. One draw call.
 // Bind pose stands at the origin looking toward +z, metres, the person's left is +x.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { litMaterial, shadowMaterial, U } from '../world/air.js';
 import { BONES } from './bones.js';
 import { makeSoft } from './soft.js';
@@ -9,6 +10,11 @@ import { OUTFIT_DYE_MAP } from './wardrobe.js';
 import { SURFACE } from '../timing.js';
 
 export const PEOPLE = [
+  ['hy3d-han-lap', '✦ Hàn Lập · Thanh Vân Chân Tiên (Bậc Cao Nhất)'],
+  ['hy3d-tien-de-nu', '✦ Nam Cung Uyển · Cửu Thiên Tiên Hậu (Bậc Cao Nhất)'],
+  ['hy3d-huyen-ton', '✦ Huyền Thiên Đế Tôn · Hắc Kim Đại Thừa (Bậc Cao Nhất)'],
+  ['hy3d-male', '✦ Thanh Vân Tiên Sư (Hunyuan3D)'],
+  ['hy3d-female', '✦ Bạch Ngọc Tiên Tử (Hunyuan3D)'],
   ['lang-tieu', 'Hàn Mặc · Bạch Y Kiếm Tiên'],
   ['thanh-lien-kiem', 'Tô Thanh Liên · Trúc Lâm Kiếm Quân'],
   ['loi-de-kiem', 'Lôi Đế · Tử Tiêu Kiếm Hoàng'],
@@ -21,10 +27,24 @@ export const PEOPLE = [
   ['dai-thua-ton', 'Cửu Thiên · Đại Thừa Đế Tôn'],
   ['thuy-vu', 'Vũ Thủy · Thanh Hư Môn'],
 ];
+const HY3D_IDS = new Set(['hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
 const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}`;
+let _gltfLoader = null;
+function gltfLoader() { return _gltfLoader || (_gltfLoader = new GLTFLoader()); }
 
 /** Fetch and unpack one person's files. */
 export async function fetchPerson(id) {
+  if (HY3D_IDS.has(id)) {
+    const gltf = await gltfLoader().loadAsync(url(id, '.glb'));
+    const head = {
+      span: 2.0,
+      plane: [1.60, 0.13],
+      skin: [0.94, 0.82, 0.75],
+      face: { eye: [0.028, 1.622], half: [0.015, 0.0085, 0.001], mouth: [1.568, 0.019], brow: [0.014, 1.644, 0.028], lip: [0.0055, 0.0065], arch: [0.0, 0.002, -0.001], fem: (id === 'hy3d-female' || id === 'hy3d-tien-de-nu') ? 1 : 0 },
+      soft: [],
+    };
+    return { id, isHy3d: true, gltfScene: gltf.scene, head };
+  }
   const tex = new THREE.TextureLoader(), [buf, col, nor, face] = await Promise.all([fetch(url(id, '.bin')).then((r) => { if (!r.ok) throw new Error(`${id}.bin: ${r.status}`); return r.arrayBuffer(); }), ...['-col.webp', '-nor.webp', '-face.webp'].map((e) => tex.loadAsync(url(id, e)))]);
   const size = new Uint32Array(buf, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, size))), base = 4 + size, geo = {};
   col.colorSpace = face.colorSpace = THREE.SRGBColorSpace; for (const x of [col, nor, face]) { x.anisotropy = 4; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; }
@@ -310,9 +330,74 @@ function plainMaterial({ key, varyings, vertPars, vert, fragPars, surf, uniforms
   m.customProgramCacheKey = () => key; return m;
 }
 
-const FEMALE_IDS = new Set(['bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu', 'thuy', 'hoa', 'hinh-nhan', 'thoi-mien']);
+const FEMALE_IDS = new Set(['hy3d-tien-de-nu', 'hy3d-female', 'bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu', 'thuy', 'hoa', 'hinh-nhan', 'thoi-mien']);
 /** Build the figure. data comes from fetchPerson. */
 export function makePerson(data, { fine = true, studio = false } = {}) {
+  if (data.isHy3d) {
+    const root = new THREE.Group();
+    root.name = `hy3d-${data.id}`;
+    const clone = data.gltfScene.clone(true);
+    const mats = [];
+    clone.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.frustumCulled = false;
+      const src = o.material;
+      if (src) {
+        const m = src.clone();
+        if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
+        m.roughness = 0.58;
+        m.metalness = 0.0;
+        m.side = THREE.DoubleSide;
+        o.material = m;
+        mats.push(m);
+      }
+    });
+    root.add(clone);
+    const uBones = { value: Array.from({ length: N }, () => new THREE.Matrix4()) };
+    const uDrench = { value: new THREE.Vector3() };
+    const dummyC = document.createElement('canvas'); dummyC.width = dummyC.height = 64;
+    const dummyCtx = dummyC.getContext('2d'); dummyCtx.fillStyle = '#f0d8c8'; dummyCtx.fillRect(0, 0, 64, 64);
+    const dummyTex = new THREE.CanvasTexture(dummyC);
+    const uniforms = { uBones, uDrench, tFace: { value: dummyTex }, uFaceOn: { value: 1 }, uSkin: { value: new THREE.Color(1, 1, 1) } };
+    const world = BONES.map(() => new THREE.Matrix4()), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), L = new THREE.Matrix4(), un = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+    const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3();
+    function apply(pose) {
+      BONES.forEach(([, parent, p], i) => {
+        const o = parent < 0 ? [0, 0, 0] : BONES[parent][2]; at.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (parent < 0) { at.y += pose.lift; at.z += pose.shift ?? 0; }
+        L.compose(at, pose.turn[i], one); world[i].multiplyMatrices(parent < 0 ? pose.root : world[parent], L); uBones.value[i].multiplyMatrices(world[i], un[i]);
+      });
+      pose.root.decompose(_pos, _quat, _scl);
+      root.position.set(_pos.x, _pos.y + (pose.lift || 0) * 0.65, _pos.z);
+      root.quaternion.copy(_quat);
+      // Subtle living breath + sway so the sculpted Donghua figure feels alive
+      const t = uDrench.value.z || 0;
+      clone.position.y = Math.sin(t * 2.1) * 0.008;
+      clone.rotation.z = Math.sin(t * 1.1) * 0.012;
+    }
+    const soft = { reset() {}, advance() {} };
+    const face = makeFace({ value: new THREE.Vector4() }, { value: new THREE.Vector4() }, { value: new THREE.Vector4() }, 1);
+    return {
+      id: data.id,
+      head: data.head,
+      mesh: root,
+      apply,
+      world,
+      soft,
+      face,
+      wear() {},
+      setRealm() {},
+      setBodyProfile() {},
+      setOutfitDye() {},
+      uniforms,
+      light() {},
+      drop() {
+        root.removeFromParent();
+        mats.forEach((m) => m.dispose());
+      },
+    };
+  }
   const { head, geo } = data, f = head.face, V4 = (...a) => ({ value: new THREE.Vector4(...a) }), uBones = { value: Array.from({ length: N }, () => new THREE.Matrix4()) }, uSoft = { value: Array.from({ length: SOFT }, () => new THREE.Vector4()) }, uFold = { value: 0 }, uGender = { value: FEMALE_IDS.has(data.id) ? -1.0 : 1.0 };
   const uniforms = { uBones, uSoft, uFold, uGender, uAge: { value: 1.0 }, uRealm: { value: 0 }, uRealmCol: { value: new THREE.Color('#e2bd58') }, uDyeMode: { value: 0 }, uDyeMain: { value: new THREE.Color('#ffffff') }, uDyeTrim: { value: new THREE.Color('#ffffff') }, tCol: { value: data.col }, tNor: { value: data.nor }, tFace: { value: data.face }, uPlane: V4(head.plane[0], head.plane[1], 0.46, 0), uFEye: V4(f.eye[0], f.eye[1], f.half[0], f.half[1]), uMouth: V4(f.mouth[0], f.mouth[1], f.brow[1], f.half[2]), uExA: V4(), uExB: V4(), uExC: V4(), uMorphA: V4(), uMorphB: V4(), uSkin: { value: new THREE.Color(1, 1, 1) }, uFaceOn: { value: 1 } };
   uniforms.uDrench={value:new THREE.Vector3()};

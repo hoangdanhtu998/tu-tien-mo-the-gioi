@@ -164,7 +164,7 @@ const own = el('div', '', '', M); el('div', 'label', 'Tự chỉnh từng phần
 function free(on) { if (on) { stage.who.face.pin(hold); setMood(null); } else { for (const k in hold) { hold[k] = 0; bars[k].set(0); } stage.who?.face.pin(null); } }
 
 // 🎭 Kho 100 Khuôn Mặt Á Đông (50 Nam · 50 Nữ — chia rõ giới tính, giữ nguyên Mặt Gốc cho từng nhân vật!)
-const FEMALE_MODEL_IDS = new Set(['bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu']);
+const FEMALE_MODEL_IDS = new Set(['hy3d-tien-de-nu', 'hy3d-female', 'bach-huyet-nu', 'hoa-than-nu', 'cuu-vi-yeu-co', 'u-minh-nu', 'thuy-vu']);
 const G = pages.gallery;
 let faceTabGender = FEMALE_MODEL_IDS.has(id) ? 'nu' : 'nam';
 let faceSearch = '';
