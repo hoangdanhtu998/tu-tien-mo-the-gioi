@@ -29,10 +29,16 @@ export function makeFollow(walk, solid) {
   const drag = (dx, dy) => { c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -0.22, 1.15); c.rest = 0; }, zoom = (k) => { c.reach = clamp(c.reach * k, FOLLOW.near, Math.max(FOLLOW.far, c.flight ? 42 : 28)); };
   /** Trigger a short cinematic impact camera shake + FOV punch (heavy strikes, parries, thunder). */
   const impulse = (strength = 0.18) => { c.shake = Math.min(0.45, Math.max(c.shake, strength)); };
+  /** Smoothly swoop the camera in on teleport or landmark arrival. */
+  const swoop = () => { c.now = Math.min(c.reach * 1.55, c.reach + 3.4); c.fovAdd = Math.max(c.fovAdd, 7.5); };
   /** dt = 0 puts the camera in place at once. */
-  function update(dt, who, height, guided) {
+  function update(dt, who, height, guided, meditating = false) {
     const e = (lag) => (dt ? 1 - Math.exp(-dt / lag) : 1), k = e(FOLLOW.lag); c.x += (who.x - c.x) * k; c.y += (who.y + height - c.y) * k; c.z += (who.z - c.z) * k; c.rest += dt;
-    if (dt && c.rest > FOLLOW.waitAfterDrag && who.v > 0.4) { const d = wrap(who.face - c.yaw); c.yaw = wrap(c.yaw + d * (1 - Math.exp(-dt / FOLLOW.settle * (guided ? 1.4 : 0.55 * (1 + Math.cos(d)) / 2)))); c.pitch += ((c.flight ? .43 : .17) - c.pitch) * (1 - Math.exp(-dt / 5)); }
+    if (dt && meditating && c.rest > 2.2) {
+      // Slow, serene Donghua cinematic orbit around the meditating cultivator!
+      c.yaw = wrap(c.yaw + dt * 0.14);
+      c.pitch += (0.20 - c.pitch) * e(2.2);
+    } else if (dt && c.rest > FOLLOW.waitAfterDrag && who.v > 0.4) { const d = wrap(who.face - c.yaw); c.yaw = wrap(c.yaw + d * (1 - Math.exp(-dt / FOLLOW.settle * (guided ? 1.4 : 0.55 * (1 + Math.cos(d)) / 2)))); c.pitch += ((c.flight ? .43 : .17) - c.pitch) * (1 - Math.exp(-dt / 5)); }
     const p = rise(); c.lift += (p - c.lift) * e(p > c.lift ? FOLLOW.liftUp : FOLLOW.letOut);
     // Dynamic speed FOV breathing (smoothly widens on sprint/flight, tightens to portrait framing at rest)
     const targetFov = clamp((who.v || 0) * 1.35, 0, 7.5) + c.shake * 6.5;
@@ -49,5 +55,5 @@ export function makeFollow(walk, solid) {
     eye.set(c.x + dx * c.now + sx, c.y + dy * c.now + sy, c.z + dz * c.now); eye.y = Math.max(eye.y, walk.feetAt(eye.x, eye.z) + 0.3); look.set(c.x, c.y + 0.12, c.z);
     cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = (cam.aspect < 1 ? mix(FOLLOW.fov, 68, smooth(1, 0.5, cam.aspect)) : FOLLOW.fov) + c.fovAdd; if(c.flight)cam.fov=Math.max(cam.fov,cam.aspect<1?78:63); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
-  return { state: c, drag, zoom, impulse, update, pose, get tooClose() { return c.now < 1.2; } };
+  return { state: c, drag, zoom, impulse, swoop, update, pose, get tooClose() { return c.now < 1.2; } };
 }

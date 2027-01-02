@@ -11,6 +11,7 @@ import { makeInput } from './player/input.js';
 import { makeTrungKyTier } from './player/trung-ky.js';
 import { makeWeaponHolder, DEFAULT_WEAPON_BY_PERSON } from './player/weapons.js';
 import { makeMountSystem, MOUNTS, COMPANIONS } from './player/mounts.js';
+import { makeCharacterAura } from './player/meditation-fx.js';
 import { CULTIVATION_REALMS, getSectTheme } from './data/cultivation.js';
 import { makeHud, nameOf } from './ui/hud.js';
 import { makeSpellPreview } from './ui/spell-preview.js';
@@ -53,15 +54,17 @@ if (!walking) {                                              // scenery only: th
     const t = Number(params.get('t')) || 0, n = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
     setDraw((s) => { const at = me.still({ t: s, id: who, pose: params.get('pose') ?? 'stand', phase: n('ph', 0.1), yaw: n('yaw', 0.6), pitch: n('pitch', 0.12), reach: n('reach', 5.4), look: params.get('mood') }); world.draw(s, look(at)); }); renderAt(t);
   } else {
-    let now = 0, target = null, rpg = null;
-    // Instant Teleport ("Bấm là Tele đi!") to any Open World landmark!
+    let now = 0, target = null, rpg = null, charAura = null;
+    // Instant Teleport ("Bấm là Tele đi!") to any Open World landmark with cinematic camera swoop & golden seal!
     const teleportTo = (p) => {
       const dest = findSpot(p.id).at;
       const st = me.mover.state;
       if (st.seat) me.mover.stand();
       st.x = dest.x; st.z = dest.z; st.y = world.walk.groundAt(dest.x, dest.z); st.face = dest.face; st.v = 0;
       me.follow.state.yaw = dest.face;
+      me.follow.swoop();
       me.body.soft.reset();
+      charAura?.onTeleport();
       target = null;
       hud.menu(false);
       hud.say(`✦ Đã truyền tống tới ${nameOf(p)}`, now);
@@ -103,6 +106,7 @@ if (!walking) {                                              // scenery only: th
     let realmLevel = Math.max(0, Math.min(CULTIVATION_REALMS.length - 1, Number(kept(localStorage, 'rpg_realm')) || 0));
     const trungKy = makeTrungKyTier(me.body.world, sect, person);
     world.scene.add(trungKy.root);
+    charAura = makeCharacterAura({ scene: world.scene, colorHex: getSectTheme(sect).primary, lite: tier === 'potato' });
     const weaponFx = makeWeaponHolder(me.body.world);
     weaponFx.setWeapon(kept(localStorage, 'weaponId') || DEFAULT_WEAPON_BY_PERSON[person] || 'mac-van-but');
     weaponFx.setStance(kept(localStorage, 'weaponStance') || 'hand');
@@ -449,6 +453,7 @@ if (!walking) {                                              // scenery only: th
       now = t; const at = me.update(t, want); feet = { x: at.x, y: at.y, z: at.z };
       me.body.uniforms.uDrench.value.z = t;
       trungKy.update(t, me.mover.state.v > 0.25);
+      charAura?.update(t, at.x, at.groundY, at.z, { meditating: me.mover.state.seat?.kind === 'meditate', speed: me.mover.state.v });
       weaponFx.update(t);
       mountSys.update(t, at.x, at.groundY, at.z, at.face, at.pitch, at.turn);
       if (mountSys.getMountId() !== 'none') flyAltEl.textContent = `☁ Độ cao: ${Math.round(me.mover.state.flyAlt + mountSys.getLift())}m`;

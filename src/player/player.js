@@ -65,7 +65,7 @@ export function makePlayer(world, start, data) {
   /** Advance to time t. want() gives the pushed direction in the world, or null. */
   function update(t, want) {
     if (last === null) last = t; const dt = Math.min(0.25, Math.max(0, t - last)); last = t; owed += dt; let steps = 0; while (owed >= GAIT.tick) { mover.tick(want()); world.tick?.(mover.state.t); owed -= GAIT.tick; steps++; }
-    const at = draw(mover.between(owed / GAIT.tick), t); body.soft.advance(steps, t, { floor: walk.feetAt(at.x, at.z), fold: folded, blow: casting.wind }); body.face.set(mood(), t); body.face.draw(t); if(!world.arena)follow.update(dt, at, at.height, mover.travelling); body.mesh.visible = world.arena || !follow.tooClose; return at;
+    const at = draw(mover.between(owed / GAIT.tick), t); body.soft.advance(steps, t, { floor: walk.feetAt(at.x, at.z), fold: folded, blow: casting.wind }); body.face.set(mood(), t); body.face.draw(t); if(!world.arena)follow.update(dt, at, at.height, mover.travelling, mover.state.seat?.kind === 'meditate'); body.mesh.visible = world.arena || !follow.tooClose; return at;
   }
   /** Walk on without drawing, for tests. */
   function skip(seconds) { for (let k = 0; k < seconds / GAIT.tick; k++) { mover.tick(null); const s = mover.state; follow.update(GAIT.tick, s, 1.42, mover.travelling); } }
