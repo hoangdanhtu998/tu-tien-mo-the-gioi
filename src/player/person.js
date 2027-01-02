@@ -10,6 +10,7 @@ import { OUTFIT_DYE_MAP } from './wardrobe.js';
 import { SURFACE } from '../timing.js';
 
 export const PEOPLE = [
+  ['modular-male-supreme', '✦ [Modular 17-Khớp] Thanh Vân Kiếm Tiên'],
   ['hy3d-han-lap', '✦ Hàn Lập · Thanh Vân Chân Tiên (Bậc Cao Nhất)'],
   ['hy3d-tien-de-nu', '✦ Nam Cung Uyển · Cửu Thiên Tiên Hậu (Bậc Cao Nhất)'],
   ['hy3d-huyen-ton', '✦ Huyền Thiên Đế Tôn · Hắc Kim Đại Thừa (Bậc Cao Nhất)'],
@@ -27,7 +28,7 @@ export const PEOPLE = [
   ['dai-thua-ton', 'Cửu Thiên · Đại Thừa Đế Tôn'],
   ['thuy-vu', 'Vũ Thủy · Thanh Hư Môn'],
 ];
-const HY3D_IDS = new Set(['hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
+const HY3D_IDS = new Set(['modular-male-supreme', 'hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
 const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}`;
 let _gltfLoader = null;
 function gltfLoader() { return _gltfLoader || (_gltfLoader = new GLTFLoader()); }
@@ -336,7 +337,16 @@ export function makePerson(data, { fine = true, studio = false } = {}) {
   if (data.isHy3d) {
     const root = new THREE.Group();
     root.name = `hy3d-${data.id}`;
-    const clone = data.gltfScene.clone(true);
+    const clone = data.gltfScene;
+    const isModular = data.id.startsWith('modular-');
+    const rigBones = new Map();
+    const bindQuats = new Map();
+    const bindParentWorldQ = new Map();
+    const bindParentWorldInvQ = new Map();
+    const bindPos = new Map();
+    const _tmpQ = new THREE.Quaternion();
+    const dyeSilkMats = [];
+    const dyeTrimMats = [];
     const mats = [];
     const uClothTime = { value: 0 };
     // x = wind speed (m/s), y = forward run speed (m/s), z = damped spin inertia (rad/s)
@@ -400,11 +410,14 @@ uniform float uClothHeight;`
   }
 
   // Lower robe skirt / train: traveling silk ripple + wind stream + centrifugal spin flare
+  // Never push front apron panel backward into lifting knees!
   if (hemW > 0.001) {
     vec2 rad = normalize(position.xz + vec2(1e-4, 1e-4));
-    float flare = abs(spin) * 0.018 + wind * 0.0045 + spd * 0.008;
+    float flare = abs(spin) * 0.018 + wind * 0.0045 + spd * 0.012;
     transformed.xz += rad * (hemW * (flare + ripple * 0.014 * energy));
-    transformed.z -= hemW * (wind * 0.009 + spd * 0.022);
+    float backBias = smoothstep(0.06, -0.06, position.z);
+    transformed.z -= hemW * (wind * 0.009 + spd * 0.022) * backBias;
+    transformed.z += hemW * (spd * 0.014) * (1.0 - backBias);
     transformed.y += hemW * (0.006 * energy * (0.5 + 0.5 * w2) + flare * 0.25);
     // Centrifugal lag whip around Y axis
     transformed.x += hemW * (position.z * spin * 0.045);
@@ -425,6 +438,19 @@ uniform float uClothHeight;`
         );
     };
 
+    if (isModular) {
+      clone.updateMatrixWorld(true);
+      clone.traverse((o) => {
+        if (!o.isBone) return;
+        rigBones.set(o.name, o);
+        bindQuats.set(o.name, o.quaternion.clone());
+        bindPos.set(o.name, o.position.clone());
+        const pw = new THREE.Quaternion();
+        if (o.parent) o.parent.getWorldQuaternion(pw);
+        bindParentWorldQ.set(o.name, pw);
+        bindParentWorldInvQ.set(o.name, pw.clone().invert());
+      });
+    }
     clone.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -433,19 +459,28 @@ uniform float uClothHeight;`
       const src = o.material;
       if (src) {
         const m = src.clone();
+        const isBaseBody = isModular && !o.name.startsWith('Costume_');
+        const isFlowCloth = !isModular || o.name.startsWith('Costume_Skirt_') || o.name.startsWith('Costume_Sleeve_') || o.name === 'Costume_Sash' || o.name === 'Costume_Hair';
         if (m.map) {
           m.map.colorSpace = THREE.SRGBColorSpace;
           m.map.anisotropy = 4;
-          // Soft Donghua jade-porcelain bounce so faces & silk folds never crush to dark grey under key light
           m.emissive = new THREE.Color('#fffaf2');
           m.emissiveMap = m.map;
-          m.emissiveIntensity = 0.16;
+          m.emissiveIntensity = isBaseBody ? 0.16 : 0.08;
         }
-        m.roughness = 0.56;
-        m.metalness = 0.0;
+        if (!isModular) {
+          m.roughness = 0.56;
+          m.metalness = 0.0;
+        }
         m.side = THREE.DoubleSide;
-        m.onBeforeCompile = clothVertexInject;
-        m.customProgramCacheKey = () => 'hy3d-cloth-v1';
+        if (isFlowCloth) {
+          m.onBeforeCompile = clothVertexInject;
+          m.customProgramCacheKey = () => (isModular ? 'modular-cloth-v1' : 'hy3d-cloth-v1');
+        }
+        if (isModular) {
+          if (o.name.startsWith('Costume_Robe') || o.name.startsWith('Costume_Skirt') || o.name.startsWith('Costume_Sleeve')) dyeSilkMats.push({ mat: m, orig: m.color.clone() });
+          if (o.name === 'Costume_Pauldrons' || o.name === 'Costume_Lapel' || o.name === 'Costume_Crown' || o.name === 'Costume_Belt_Buckle') dyeTrimMats.push({ mat: m, orig: m.color.clone() });
+        }
         o.material = m;
         mats.push(m);
       }
@@ -487,13 +522,33 @@ uniform float uClothHeight;`
       uClothTime.value = t;
       uClothWind.value.set(smoothWind, smoothSpd, smoothSpin);
 
-      root.position.set(_pos.x, _pos.y + (pose.lift || 0) * 0.65, _pos.z);
+      root.position.set(_pos.x, _pos.y + (isModular ? 0 : (pose.lift || 0) * 0.65), _pos.z);
       root.quaternion.copy(_quat);
-      // Living breath + aerodynamic sprint lean + subtle stride sway
-      const strideBob = smoothSpd > 0.25 ? Math.abs(Math.sin(t * (5.2 + smoothSpd * 0.6))) * Math.min(0.032, smoothSpd * 0.008) : 0;
-      clone.position.y = Math.sin(t * 2.1) * 0.008 + strideBob;
-      clone.rotation.x = Math.min(0.14, smoothSpd * 0.024);
-      clone.rotation.z = Math.sin(t * 1.1) * 0.010 - Math.max(-0.10, Math.min(0.10, smoothSpin * 0.018));
+      if (isModular && rigBones.size > 0) {
+        // Drive REAL 17-bone SkinnedMesh skeleton with exact parent-bind-world conjugation!
+        BONES.forEach(([bname, parent], i) => {
+          const bone = rigBones.get(bname);
+          const bq = bindQuats.get(bname);
+          const pInv = bindParentWorldInvQ.get(bname);
+          const pW = bindParentWorldQ.get(bname);
+          if (!bone || !bq || !pInv || !pW) return;
+          // localQ = (parentBindWorld^-1 * pose.turn[i] * parentBindWorld) * bindLocalQ
+          _tmpQ.copy(pInv).multiply(pose.turn[i]).multiply(pW);
+          bone.quaternion.copy(_tmpQ).multiply(bq);
+          if (parent < 0) {
+            const bp = bindPos.get(bname);
+            if (bp) bone.position.set(bp.x, bp.y + (pose.lift || 0), bp.z + (pose.shift || 0));
+          }
+        });
+        clone.position.y = 0;
+        clone.rotation.set(0, 0, 0);
+      } else {
+        // Living breath + aerodynamic sprint lean + subtle stride sway
+        const strideBob = smoothSpd > 0.25 ? Math.abs(Math.sin(t * (5.2 + smoothSpd * 0.6))) * Math.min(0.032, smoothSpd * 0.008) : 0;
+        clone.position.y = Math.sin(t * 2.1) * 0.008 + strideBob;
+        clone.rotation.x = Math.min(0.14, smoothSpd * 0.024);
+        clone.rotation.z = Math.sin(t * 1.1) * 0.010 - Math.max(-0.10, Math.min(0.10, smoothSpin * 0.018));
+      }
     }
     const soft = {
       reset() { prevX = prevZ = prevYaw = prevT = null; smoothSpd = smoothSpin = spinVel = 0; },
@@ -516,7 +571,17 @@ uniform float uClothHeight;`
       wear() {},
       setRealm() {},
       setBodyProfile() {},
-      setOutfitDye() {},
+      setOutfitDye(dyeId) {
+        if (!isModular) return;
+        const d = OUTFIT_DYE_MAP[dyeId] || OUTFIT_DYE_MAP.original;
+        if (d.mode < 0.5) {
+          dyeSilkMats.forEach(({ mat, orig }) => mat.color.copy(orig));
+          dyeTrimMats.forEach(({ mat, orig }) => mat.color.copy(orig));
+        } else {
+          dyeSilkMats.forEach(({ mat }) => mat.color.set(d.main));
+          dyeTrimMats.forEach(({ mat }) => mat.color.set(d.trim));
+        }
+      },
       uniforms,
       light() {},
       drop() {

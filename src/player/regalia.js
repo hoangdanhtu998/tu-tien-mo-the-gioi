@@ -15,7 +15,7 @@ const cloth={
 };
 export function regalia(mesh,id,rig){
   // This traveller and Hunyuan3D sculpted immortals already have bespoke woven mantles/pauldrons.
-  if(id==='thuy-vu'||id.startsWith('hy3d-'))return {step(){},dispose(){}};
+  if(id==='thuy-vu'||id.startsWith('hy3d-')||id.startsWith('modular-'))return {step(){},dispose(){}};
   const style=id.replace(/-nam$/,''),[warp,weft,wire,length]=cloth[style]||cloth['tan-tu'];
   const pos=[],detail=[],index=[],TAU=2*Math.PI;
   const {sin,cos,PI}=Math;
