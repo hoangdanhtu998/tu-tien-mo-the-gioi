@@ -29,7 +29,8 @@ export const PEOPLE = [
   ['thuy-vu', 'Vũ Thủy · Thanh Hư Môn'],
 ];
 const HY3D_IDS = new Set(['modular-male-supreme', 'hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
-const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}`;
+const GLB_VER = '20270102b';
+const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}${end === '.glb' ? `?v=${GLB_VER}` : ''}`;
 let _gltfLoader = null;
 function gltfLoader() { return _gltfLoader || (_gltfLoader = new GLTFLoader()); }
 
