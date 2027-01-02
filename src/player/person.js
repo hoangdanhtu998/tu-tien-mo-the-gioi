@@ -10,10 +10,9 @@ import { OUTFIT_DYE_MAP } from './wardrobe.js';
 import { SURFACE } from '../timing.js';
 
 export const PEOPLE = [
-  ['modular-male-supreme', '✦ [Modular 17-Khớp] Thanh Vân Kiếm Tiên'],
   ['hy3d-han-lap', '✦ Hàn Lập · Thanh Vân Chân Tiên (Bậc Cao Nhất)'],
   ['hy3d-tien-de-nu', '✦ Nam Cung Uyển · Cửu Thiên Tiên Hậu (Bậc Cao Nhất)'],
-  ['hy3d-huyen-ton', '✦ Huyền Thiên Đế Tôn · Hắc Kim Đại Thừa (Bậc Cao Nhất)'],
+  ['hy3d-huyen-ton', '✦ Huyền Thiên Đế Tôn · Kim Long Đại Thừa (Bậc Cao Nhất)'],
   ['hy3d-male', '✦ Thanh Vân Tiên Sư (Hunyuan3D)'],
   ['hy3d-female', '✦ Bạch Ngọc Tiên Tử (Hunyuan3D)'],
   ['lang-tieu', 'Hàn Mặc · Bạch Y Kiếm Tiên'],
@@ -28,8 +27,8 @@ export const PEOPLE = [
   ['dai-thua-ton', 'Cửu Thiên · Đại Thừa Đế Tôn'],
   ['thuy-vu', 'Vũ Thủy · Thanh Hư Môn'],
 ];
-const HY3D_IDS = new Set(['modular-male-supreme', 'hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
-const GLB_VER = '20270102b';
+const HY3D_IDS = new Set(['hy3d-han-lap', 'hy3d-tien-de-nu', 'hy3d-huyen-ton', 'hy3d-male', 'hy3d-female']);
+const GLB_VER = '20270102c';
 const N = BONES.length, SOFT = 64, url = (id, end) => `${import.meta.env.BASE_URL}people/${id}${end}${end === '.glb' ? `?v=${GLB_VER}` : ''}`;
 let _gltfLoader = null;
 function gltfLoader() { return _gltfLoader || (_gltfLoader = new GLTFLoader()); }
@@ -439,19 +438,18 @@ uniform float uClothHeight;`
         );
     };
 
-    if (isModular) {
-      clone.updateMatrixWorld(true);
-      clone.traverse((o) => {
-        if (!o.isBone) return;
-        rigBones.set(o.name, o);
-        bindQuats.set(o.name, o.quaternion.clone());
-        bindPos.set(o.name, o.position.clone());
-        const pw = new THREE.Quaternion();
-        if (o.parent) o.parent.getWorldQuaternion(pw);
-        bindParentWorldQ.set(o.name, pw);
-        bindParentWorldInvQ.set(o.name, pw.clone().invert());
-      });
-    }
+    clone.updateMatrixWorld(true);
+    clone.traverse((o) => {
+      if (!o.isBone) return;
+      rigBones.set(o.name, o);
+      bindQuats.set(o.name, o.quaternion.clone());
+      bindPos.set(o.name, o.position.clone());
+      const pw = new THREE.Quaternion();
+      if (o.parent) o.parent.getWorldQuaternion(pw);
+      bindParentWorldQ.set(o.name, pw);
+      bindParentWorldInvQ.set(o.name, pw.clone().invert());
+    });
+    const hasRig = rigBones.size > 0;
     clone.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -523,26 +521,32 @@ uniform float uClothHeight;`
       uClothTime.value = t;
       uClothWind.value.set(smoothWind, smoothSpd, smoothSpin);
 
-      root.position.set(_pos.x, _pos.y + (isModular ? 0 : (pose.lift || 0) * 0.65), _pos.z);
+      root.position.set(_pos.x, _pos.y + (hasRig ? 0 : (pose.lift || 0) * 0.65), _pos.z);
       root.quaternion.copy(_quat);
-      if (isModular && rigBones.size > 0) {
+      if (hasRig) {
         // Drive REAL 17-bone SkinnedMesh skeleton with exact parent-bind-world conjugation!
+        // Dampen extreme arm/thigh swings slightly (0.42 on A-pose wide-sleeve arms, 0.55 on floor-length robe legs) so silk robes never tear!
+        const _idQ = new THREE.Quaternion();
         BONES.forEach(([bname, parent], i) => {
           const bone = rigBones.get(bname);
           const bq = bindQuats.get(bname);
           const pInv = bindParentWorldInvQ.get(bname);
           const pW = bindParentWorldQ.get(bname);
           if (!bone || !bq || !pInv || !pW) return;
-          // localQ = (parentBindWorld^-1 * pose.turn[i] * parentBindWorld) * bindLocalQ
-          _tmpQ.copy(pInv).multiply(pose.turn[i]).multiply(pW);
+          const damp = (bname.startsWith('arm') || bname.startsWith('fore')) ? 0.36
+            : (bname.startsWith('thigh') || bname.startsWith('shin')) ? 0.52
+            : (bname === 'head' || bname === 'chest' || bname === 'spine') ? 0.85 : 0.70;
+          const turnQ = _idQ.identity().slerp(pose.turn[i], damp);
+          _tmpQ.copy(pInv).multiply(turnQ).multiply(pW);
           bone.quaternion.copy(_tmpQ).multiply(bq);
           if (parent < 0) {
             const bp = bindPos.get(bname);
-            if (bp) bone.position.set(bp.x, bp.y + (pose.lift || 0), bp.z + (pose.shift || 0));
+            if (bp) bone.position.set(bp.x, bp.y + (pose.lift || 0) * 0.65, bp.z + (pose.shift || 0) * 0.65);
           }
         });
-        clone.position.y = 0;
-        clone.rotation.set(0, 0, 0);
+        clone.position.y = Math.sin(t * 2.1) * 0.006;
+        clone.rotation.x = Math.min(0.10, smoothSpd * 0.018);
+        clone.rotation.z = -Math.max(-0.07, Math.min(0.07, smoothSpin * 0.014));
       } else {
         // Living breath + aerodynamic sprint lean + subtle stride sway
         const strideBob = smoothSpd > 0.25 ? Math.abs(Math.sin(t * (5.2 + smoothSpd * 0.6))) * Math.min(0.032, smoothSpd * 0.008) : 0;
